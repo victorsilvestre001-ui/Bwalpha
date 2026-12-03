@@ -347,3 +347,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 }
 .abas { overflow-x: auto; }
 .abas a { white-space: nowrap; }
+.abas { overflow-y: hidden; }

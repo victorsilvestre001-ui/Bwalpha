@@ -750,6 +750,25 @@ const notas = require('./portal/notas');
             assert.deepStrictEqual(cf.formas_pagamento, [{ forma_pagamento: '17', valor_pagamento: 430 }]);
             assert.strictEqual((await req('GET', `${bv}/vendas`, null, admin)).json.produtos.length, qtdProd, 'frete não vira produto');
             console.log('ok frete na NF-e');
+            // DAS: vendas de produção entram como mercadorias; teste, cancelada e remessa para conserto não
+            {
+              const apu = require('./portal/apuracao');
+              const dbA = require('./portal/db');
+              const uM = dbA.acha('usuarios', (x) => x.id === idMaria);
+              const compAgora = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 7);
+              const antesApu = (apu.receitas(uM)[compAgora] || { mercadorias: 0 }).mercadorias;
+              const extras = [
+                dbA.insere('vendas', { usuarioId: idMaria, modelo: 'nfe', ambiente: 'producao', status: 'emitida', total: 1000, chave: 'NFe35261100000000000000550020000000991000000001' }),
+                dbA.insere('vendas', { usuarioId: idMaria, modelo: 'nfce', ambiente: 'producao', status: 'emitida', total: 50.5 }),
+                dbA.insere('vendas', { usuarioId: idMaria, modelo: 'nfe', ambiente: 'producao', status: 'cancelada', total: 700 }),
+                dbA.insere('vendas', { usuarioId: idMaria, modelo: 'nfe', ambiente: 'homologacao', status: 'emitida', total: 300 }),
+                dbA.insere('vendas', { usuarioId: idMaria, modelo: 'nfe', ambiente: 'producao', status: 'emitida', operacao: 'conserto', total: 2003.94 }),
+              ];
+              const depoisApu = apu.receitas(uM)[compAgora].mercadorias;
+              assert.strictEqual(Math.round((depoisApu - antesApu) * 100) / 100, 1050.5, 'só NF-e e cupom de produção, não cancelados, sem remessa');
+              for (const x of extras) dbA.remove('vendas', (v) => v.id === x.id);
+              console.log('ok DAS soma as vendas');
+            }
           }
         }
         // Cupom fiscal: cadastro da empresa na Focus pelo painel e emissão com o token dela

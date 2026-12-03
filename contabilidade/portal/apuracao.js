@@ -46,6 +46,16 @@ function receitas(u) {
     if (n.numero && vistos.has(String(n.numero))) continue;
     soma(compDe(n.emitidaEm || n.enviadaEm), 'servicos', Number(n.valor) || 0, { origem: 'site', tipo: 'nfse', numero: n.numero || null, valor: Number(n.valor) || 0, tomador: raiz(n.tomador && n.tomador.cnpj) });
   }
+  // Vendas (NF-e e cupom NFC-e) emitidas pelo site e ainda não baixadas pelo certificado.
+  // Só as de produção e não canceladas; remessa para conserto não é receita. Mês pelo horário de Brasília.
+  const chavesVistas = new Set(notas.filter((n) => n.tipo !== 'nfse').map((n) => String(n.chave).replace(/\D/g, '')));
+  for (const v of db.lista('vendas', (x) => x.usuarioId === u.id && x.status === 'emitida' && x.ambiente === 'producao' && x.operacao !== 'conserto')) {
+    const chave = String(v.chave || '').replace(/\D/g, '');
+    if (chave && chavesVistas.has(chave)) continue;
+    const quando = Date.parse(v.criadoEm);
+    const comp = Number.isFinite(quando) ? new Date(quando - 3 * 3600 * 1000).toISOString().slice(0, 7) : compDe(v.criadoEm);
+    soma(comp, 'mercadorias', Number(v.total) || 0, { origem: 'site', tipo: v.modelo, numero: v.numero || null, valor: Number(v.total) || 0, tomador: raiz(v.destinatario && v.destinatario.documento) });
+  }
   return meses;
 }
 
