@@ -129,29 +129,36 @@ async function inicia(tentou) {
 const PAPEL = { dono: 'Responsável', equipe: 'Funcionário' };
 function desenhaConta() {
   const u = EU.usuario;
-  $('#menuEquipe').hidden = !EU.gestor;
-  $('#menuWhats').hidden = !EU.gestor;
-  $('#menuAdmin').hidden = !EU.gestor;
   $('#menuConta').hidden = !u;
   if (u) { $('#contaIni').textContent = iniciais(u.nome); $('#contaNome').textContent = u.nome; $('#contaPapel').textContent = PAPEL[u.papel] || ''; }
 }
 window.addEventListener('hashchange', rota);
 
+// Menu: 4 seções + Configurações. Cada rota acende o item da seção a que pertence.
+const SECAO = { '': 'inicio', inicio: 'inicio', empresas: 'empresas', empresa: 'empresas', pedidos: 'notas', cupom: 'notas', obrigacoes: 'obrigacoes', config: 'config', integra: 'config', whatsapp: 'config', equipe: 'config', conta: 'config', assistente: 'inicio' };
 function rota() {
-  const partes = location.hash.replace(/^#\/?/, '').split('/');
-  $$('.lateral [data-menu]').forEach((a) => a.classList.toggle('ativo', a.dataset.menu === (partes[0] === 'empresa' ? 'empresas' : (partes[0] || 'assistente'))));
-  if (partes[0] === 'empresa' && partes[1]) return telaEmpresa(partes[1], partes[2] || 'notas');
-  if (partes[0] === 'pedidos') return telaPedidos();
+  const partes = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+  const secao = SECAO[partes[0]] || 'inicio';
+  $$('.lateral [data-menu]').forEach((a) => a.classList.toggle('ativo', a.dataset.menu === secao));
+  if (partes[0] === 'empresa' && partes[1]) return telaEmpresa(partes[1], partes[2] || 'geral');
+  if (partes[0] === 'pedidos') return comSeg(telaPedidos, 'pedidos');
   if (partes[0] === 'integra') return telaIntegra();
   if (EU.usuario && EU.usuario.trocarSenha) return telaConta();
   if (partes[0] === 'equipe' && EU.gestor) return telaEquipe();
   if (partes[0] === 'obrigacoes') return telaObrigacoes();
-  if (partes[0] === 'cupom') return telaCupom();
+  if (partes[0] === 'cupom') return comSeg(telaCupom, 'cupom');
   if (partes[0] === 'whatsapp' && EU.gestor) return telaWhatsapp();
   if (partes[0] === 'conta' && EU.usuario) return telaConta();
+  if (partes[0] === 'config') return telaConfig();
   if (partes[0] === 'assistente') return telaAssistente();
   if (partes[0] === 'empresas') return telaEmpresas();
-  return telaAssistente();
+  return telaInicio();
+}
+// "Notas e cupons": a fila de notas de serviço e o cupom/venda ficam lado a lado, numa troca no topo
+const segNotas = (atual) => `<nav class="seg" id="segNotas" aria-label="Notas e cupons"><a href="#/pedidos" class="${atual === 'pedidos' ? 'ativo' : ''}">Notas de serviço com a equipe</a><a href="#/cupom" class="${atual === 'cupom' ? 'ativo' : ''}">Cupom e venda</a></nav>`;
+async function comSeg(tela, atual) {
+  await tela();
+  if (!$('#segNotas')) $('#conteudo').insertAdjacentHTML('afterbegin', segNotas(atual));
 }
 
 async function contaPedidos() {
@@ -160,6 +167,143 @@ async function contaPedidos() {
     const n = notas.filter((x) => ['fila', 'erro'].includes(x.status)).length;
     $('#contPedidos').textContent = n; $('#contPedidos').hidden = !n;
   } catch { /* ok */ }
+  try {
+    const o = await api('/escritorio/obrigacoes');
+    const n = o.itens.filter((x) => x.status === 'atrasada').length;
+    $('#contAtraso').textContent = n; $('#contAtraso').hidden = !n;
+  } catch { /* ok */ }
+}
+
+// ---------- Situação resumida de uma empresa (uma etiqueta só) ----------
+function situacaoEmp(e) {
+  if (e.situacaoFiscal && e.situacaoFiscal.regular === false) return { nivel: 'erro', texto: 'Pendência na Receita', atencao: true };
+  if (e.das && ['calculada', 'aprovada'].includes(e.das.status)) return { nivel: 'atencao', texto: `DAS de ${comp(e.das.competencia)} a declarar`, atencao: true };
+  if (e.pendentes) return { nivel: 'atencao', texto: `${e.pendentes} nota(s) com a equipe`, atencao: true };
+  if (!e.certificado.ativo) return { nivel: 'neutro', texto: 'Sem certificado', atencao: false };
+  const dias = Math.ceil((Date.parse(e.certificado.validoAte) - Date.now()) / 86400000);
+  if (dias <= 30) return { nivel: 'atencao', texto: `Certificado vence ${data(e.certificado.validoAte)}`, atencao: true };
+  return { nivel: 'ok', texto: 'Tudo certo', atencao: false };
+}
+const chipSit = (s) => `<span class="chip ${s.nivel}">${esc(s.texto)}</span>`;
+
+// Escolher a empresa antes de uma ação rápida (emitir nota, gerar DAS)
+async function escolheEmpresa(titulo, filtro = () => true) {
+  const { empresas } = await api('/escritorio/empresas');
+  const lista = empresas.filter(filtro);
+  return new Promise((ok) => {
+    dialogo({
+      titulo, sub: 'Digite parte do nome ou do CNPJ.',
+      corpo: `<input id="escBusca" placeholder="Buscar empresa" autocomplete="off" aria-label="Buscar empresa"><div class="esc-lista" id="escLista"></div>`,
+      botoes: [{ texto: 'Cancelar', valor: null }],
+    }).then((v) => ok(v || null));
+    const desenha = () => {
+      const q = semAcento($('#escBusca').value.trim()).replace(/[./-]/g, '');
+      const achadas = lista.filter((e) => !q || semAcento(`${e.nome} ${e.fantasia}`).includes(q) || e.cnpj.includes(q)).slice(0, 8);
+      $('#escLista').innerHTML = achadas.map((e) => `<button type="button" data-esc="${e.id}"><span class="avatar mini">${esc(iniciais(e.fantasia || e.nome))}</span><span><b>${esc(e.nome)}</b><small>${doc(e.cnpj)}</small></span></button>`).join('') || '<p class="vazio">Nenhuma empresa.</p>';
+      $$('[data-esc]').forEach((b) => b.addEventListener('click', () => { ok(b.dataset.esc); $('#dlg').close(); }));
+    };
+    $('#escBusca').addEventListener('input', desenha);
+    desenha();
+    $('#escBusca').focus();
+  });
+}
+
+// ---------- Início: o que fazer agora ----------
+async function telaInicio() {
+  const el = $('#conteudo');
+  el.innerHTML = '<p class="vazio">Carregando…</p>';
+  const [{ empresas }, obr] = await Promise.all([api('/escritorio/empresas'), api('/escritorio/obrigacoes').catch(() => null)]);
+  const h = new Date().getHours();
+  const nome = EU.usuario ? EU.usuario.nome.split(' ')[0] : '';
+  const saudacao = `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${nome ? `, ${esc(nome)}` : ''}`;
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  // Precisa de atenção: atrasos por empresa, Receita, DAS a declarar, certificados
+  const itens = [];
+  const atrasos = {};
+  if (obr) for (const x of obr.itens.filter((i) => i.status === 'atrasada')) (atrasos[x.empresaId] = atrasos[x.empresaId] || { nome: x.empresa, n: 0 }).n++;
+  for (const [id, a] of Object.entries(atrasos)) itens.push({ cor: 'erro', titulo: a.nome, texto: `${a.n} obrigação(ões) em atraso`, link: `#/empresa/${id}/obrigacoes`, botao: 'Resolver', forte: true });
+  for (const e of empresas.filter((x) => x.situacaoFiscal && x.situacaoFiscal.regular === false)) itens.push({ cor: 'erro', titulo: e.nome, texto: 'Pendência na Receita (situação fiscal)', link: `#/empresa/${e.id}/obrigacoes`, botao: 'Ver', forte: true });
+  const dasPend = empresas.filter((e) => e.das && ['calculada', 'aprovada'].includes(e.das.status));
+  if (dasPend.length) itens.push({ cor: 'atencao', titulo: `${dasPend.length} empresa(s) com DAS a declarar`, texto: dasPend.slice(0, 3).map((e) => e.fantasia || e.nome).join(', ') + (dasPend.length > 3 ? '…' : ''), link: '#/empresas?f=atencao', botao: 'Ver empresas' });
+  const fila = empresas.reduce((t, e) => t + (e.pendentes || 0), 0);
+  if (fila) itens.push({ cor: 'atencao', titulo: `${fila} nota(s) esperando a equipe`, texto: 'Emissão manual ou recusadas pela Receita', link: '#/pedidos', botao: 'Abrir fila' });
+  const vencendo = empresas.filter((e) => e.certificado.ativo && Math.ceil((Date.parse(e.certificado.validoAte) - Date.now()) / 86400000) <= 30);
+  if (vencendo.length) itens.push({ cor: 'atencao', titulo: `${vencendo.length} certificado(s) vencendo em 30 dias`, texto: vencendo.map((e) => e.fantasia || e.nome).slice(0, 3).join(', '), link: '#/empresas', botao: 'Ver' });
+  const semCert = empresas.filter((e) => !e.certificado.ativo).length;
+  if (semCert) itens.push({ cor: 'neutro', titulo: `${semCert} empresa(s) sem certificado digital`, texto: 'Sem ele a nota não sai sozinha', link: '#/empresas?f=semcert', botao: 'Ver empresas' });
+  const urgentes = itens.filter((i) => i.cor !== 'neutro').length;
+  const notasMes = empresas.reduce((t, e) => t + e.notasMes.valor, 0);
+  const qtdNotas = empresas.reduce((t, e) => t + e.notasMes.quantidade, 0);
+  const comNotas = empresas.filter((e) => e.notasMes.quantidade).length;
+  const comDas = empresas.filter((e) => e.das);
+  const dasOk = comDas.filter((e) => ['entregue', 'das_disponivel', 'paga'].includes(e.das.status)).length;
+  const compDas = comDas[0] && comDas[0].das.competencia;
+  el.innerHTML = `
+    <div class="cab inicio-cab">
+      <div><h1>${saudacao}</h1><p>${esc(hoje.charAt(0).toUpperCase() + hoje.slice(1))} · ${urgentes ? `${urgentes} ${urgentes === 1 ? 'coisa pede' : 'coisas pedem'} sua atenção` : 'tudo em dia'}</p></div>
+      <div class="busca-inicio"><div class="busca">${icone('busca')}<input id="buscaIni" placeholder="Buscar empresa ou CNPJ" autocomplete="off" aria-label="Buscar empresa ou CNPJ"></div><div class="esc-lista flutua" id="buscaRes" hidden></div></div>
+    </div>
+    <section class="acoes-rapidas" aria-label="Ações rápidas">
+      <button type="button" class="acao principal" data-acao="nota">${icone('nota')}<b>Emitir nota de serviço</b><small>NFS-e nacional</small></button>
+      <a class="acao" href="#/cupom">${icone('cupom')}<b>Venda ou cupom</b><small>NF-e e NFC-e</small></a>
+      <button type="button" class="acao" data-acao="das">${icone('calc')}<b>Gerar guia DAS</b><small>Simples Nacional</small></button>
+      <button type="button" class="acao" data-acao="empresa">${icone('mais')}<b>Nova empresa</b><small>Só o CNPJ</small></button>
+    </section>
+    <section class="kpis tres" aria-label="Resumo do mês">
+      <div class="kpi"><span>Empresas</span><b>${empresas.length}</b><small>${empresas.filter((e) => e.emissao === 'producao').length} com emissão automática</small></div>
+      <div class="kpi"><span>Notas no mês</span><b>${brl(notasMes)}</b><small>${qtdNotas} nota(s) · ${comNotas} empresa(s)</small></div>
+      <div class="kpi"><span>DAS${compDas ? ` de ${comp(compDas)}` : ''}</span><b>${dasOk} de ${comDas.length}</b><small>declarados ou com guia</small></div>
+    </section>
+    <section class="card sem-pad atencao-card" aria-labelledby="tAtencao">
+      <div class="card-topo"><h2 id="tAtencao">Precisa de atenção</h2><a href="#/obrigacoes">Ver prazos</a></div>
+      ${itens.length ? `<ul class="atencao-lista">${itens.slice(0, 7).map((i) => `<li><span class="ponto ${i.cor}"></span><span class="txt"><b>${esc(i.titulo)}</b><small>${esc(i.texto)}</small></span><a class="btn ${i.forte ? 'primario' : ''}" href="${i.link}">${i.botao}</a></li>`).join('')}</ul>` : `<p class="tudo-certo">${icone('check')} Nada pendente agora.</p>`}
+    </section>
+    <form class="card pedir" id="formPedir">
+      <h2>Pedir em uma frase</h2>
+      <div class="pedir-linha"><input id="pedirTxt" placeholder="Ex.: puxar guia da AGEN de novembro" aria-label="O que você precisa?"><button class="btn ouro">${icone('raio')} Fazer</button></div>
+      <a class="suave" href="#/assistente">Ver pedidos anteriores</a>
+    </form>`;
+  // Busca: mostra até 6 empresas e abre a escolhida
+  const res = $('#buscaRes');
+  $('#buscaIni').addEventListener('input', (ev) => {
+    const q = semAcento(ev.target.value.trim()).replace(/[./-]/g, '');
+    if (!q) { res.hidden = true; return; }
+    const achadas = empresas.filter((e) => semAcento(`${e.nome} ${e.fantasia}`).includes(q) || e.cnpj.includes(q)).slice(0, 6);
+    res.innerHTML = achadas.map((e) => `<a href="#/empresa/${e.id}"><span class="avatar mini">${esc(iniciais(e.fantasia || e.nome))}</span><span><b>${esc(e.nome)}</b><small>${doc(e.cnpj)}</small></span></a>`).join('') || '<p class="vazio">Nenhuma empresa.</p>';
+    res.hidden = false;
+  });
+  $('#buscaIni').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { const a = res.querySelector('a'); if (a) location.hash = a.getAttribute('href'); } });
+  $$('[data-acao]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.acao === 'empresa') return cadastraEmpresa();
+    const id = await escolheEmpresa(b.dataset.acao === 'nota' ? 'Emitir nota de qual empresa?' : 'Gerar DAS de qual empresa?', b.dataset.acao === 'das' ? (e) => /simples|mei/i.test(e.regime) : () => true);
+    if (id) location.hash = `#/empresa/${id}/${b.dataset.acao === 'nota' ? 'notas' : 'das'}`;
+  }));
+  $('#formPedir').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const pedido = $('#pedirTxt').value.trim();
+    if (!pedido) return;
+    const btn = ev.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Fazendo…';
+    let reg;
+    try { const r = await executaPedido(pedido); reg = { pedido, ok: true, resposta: r.texto, link: r.link }; } catch (err) { reg = { pedido, ok: false, resposta: err.message }; }
+    gravaHist([{ ...reg, em: new Date().toISOString() }, ...leHist()]);
+    if (!location.hash || location.hash.startsWith('#/inicio')) { $('#pedirTxt').value = ''; btn.disabled = false; btn.innerHTML = `${icone('raio')} Fazer`; }
+    aviso(esc(reg.resposta), reg.ok ? 'ok' : 'erro');
+  });
+}
+
+// ---------- Configurações: o que não é do dia a dia ----------
+function telaConfig() {
+  const cartoes = [
+    ['#/integra', 'engr', 'Integra Contador', 'Certificado do escritório e procuração (e-CAC)', true],
+    ['#/whatsapp', 'link', 'WhatsApp', 'Avisos automáticos para os clientes', EU.gestor],
+    ['#/equipe', 'pessoas', 'Equipe', 'Acessos e carteira de cada funcionário', EU.gestor],
+    ['#/conta', 'chave', 'Minha conta', 'Nome, e-mail e senha', !!EU.usuario],
+    ['#/assistente', 'raio', 'Pedidos por frase', 'Histórico do que você pediu ao painel', true],
+    ['/admin', 'link', 'Contatos e outras ferramentas', 'Leads do site e ferramentas antigas', EU.gestor],
+  ].filter((c) => c[4]);
+  $('#conteudo').innerHTML = `
+    <div class="cab"><div><h1>Configurações</h1><p>O que você ajusta de vez em quando.</p></div></div>
+    <div class="grade-config">${cartoes.map(([href, ic, t, s]) => `<a class="card cartao-config" href="${href}">${icone(ic)}<span><b>${t}</b><small>${s}</small></span>${icone('seta')}</a>`).join('')}</div>`;
 }
 
 // ---------- Empresas ----------
@@ -168,44 +312,37 @@ async function telaEmpresas() {
   const el = $('#conteudo');
   el.innerHTML = '<p class="vazio">Carregando empresas…</p>';
   const { empresas } = await api('/escritorio/empresas');
-  const ligadas = empresas.filter((e) => e.emissao === 'producao').length;
-  const semCert = empresas.filter((e) => !e.certificado.ativo).length;
-  const faturado = empresas.reduce((t, e) => t + e.notasMes.valor, 0);
-  const dasPend = empresas.filter((e) => e.das && ['calculada', 'aprovada'].includes(e.das.status)).length;
+  const f = (location.hash.match(/[?&]f=(\w+)/) || [])[1];
+  if (f) filtroEmp = f;
+  const sit = new Map(empresas.map((e) => [e.id, situacaoEmp(e)]));
+  const nAtencao = empresas.filter((e) => sit.get(e.id).atencao).length;
+  const nSemCert = empresas.filter((e) => !e.certificado.ativo).length;
   el.innerHTML = `
     <div class="cab">
-      <div><h1>${EU.gestor ? 'Empresas' : 'Minhas empresas'}</h1><p>${EU.gestor ? 'Todas as empresas do escritório e quem cuida de cada uma.' : 'As empresas que você cuida. Empresa que você cadastrar entra aqui.'}</p></div>
-      <button class="btn primario" id="novaEmp">${icone('mais')} Cadastrar empresa</button>
-    </div>
-    <div class="kpis">
-      <div class="kpi"><span>Empresas</span><b>${empresas.length}</b><small>${semCert ? `${semCert} sem certificado` : 'todas com certificado'}</small></div>
-      <div class="kpi"><span>Emissão automática</span><b>${ligadas}</b><small>ligadas em produção</small></div>
-      <div class="kpi"><span>Notas no mês</span><b>${brl(faturado)}</b><small>${empresas.reduce((t, e) => t + e.notasMes.quantidade, 0)} nota(s)</small></div>
-      <div class="kpi"><span>DAS a conferir</span><b>${dasPend}</b><small>competência anterior</small></div>
+      <div><h1>${EU.gestor ? 'Empresas' : 'Minhas empresas'}</h1><p>${empresas.length} empresa(s) · clique para abrir</p></div>
+      <button class="btn primario grande" id="novaEmp">${icone('mais')} Nova empresa</button>
     </div>
     <div class="ferramentas">
-      <div class="busca">${icone('busca')}<input id="buscaEmp" placeholder="Buscar por nome ou CNPJ"></div>
-      <div class="filtros">${[['todas', 'Todas'], ['ligada', 'Emissão ligada'], ['semcert', 'Sem certificado'], ['das', 'DAS a conferir']].map(([v, t]) => `<button class="filtro ${filtroEmp === v ? 'ativo' : ''}" data-f="${v}">${t}</button>`).join('')}</div>
+      <div class="busca">${icone('busca')}<input id="buscaEmp" placeholder="Nome ou CNPJ" aria-label="Buscar empresa"></div>
+      <div class="filtros">${[['todas', `Todas · ${empresas.length}`], ['atencao', `Precisam de atenção · ${nAtencao}`], ['semcert', `Sem certificado · ${nSemCert}`]].map(([v, t]) => `<button class="filtro ${filtroEmp === v ? 'ativo' : ''}" data-f="${v}" aria-pressed="${filtroEmp === v}">${t}</button>`).join('')}</div>
     </div>
-    <div class="card sem-pad"><table class="tabela"><thead><tr><th>Empresa</th><th class="ocultar-cel">Regime</th><th>Certificado</th><th>Emissão de NF</th><th class="num">Notas no mês</th><th>DAS</th><th></th></tr></thead><tbody id="linhasEmp"></tbody></table></div>`;
+    <div class="card sem-pad"><table class="tabela"><thead><tr><th>Empresa</th><th class="ocultar-cel">Regime</th><th>Situação</th><th class="num">Notas no mês</th><th><span class="sr">Abrir</span></th></tr></thead><tbody id="linhasEmp"></tbody></table></div>`;
   const desenha = () => {
     const q = $('#buscaEmp').value.trim().toLowerCase().replace(/[./-]/g, '');
     const lista = empresas.filter((e) => (!q || (e.nome + ' ' + e.fantasia).toLowerCase().includes(q) || e.cnpj.includes(q))
-      && (filtroEmp !== 'ligada' || e.emissao === 'producao') && (filtroEmp !== 'semcert' || !e.certificado.ativo) && (filtroEmp !== 'das' || (e.das && ['calculada', 'aprovada'].includes(e.das.status))));
+      && (filtroEmp !== 'atencao' || sit.get(e.id).atencao) && (filtroEmp !== 'semcert' || !e.certificado.ativo));
     $('#linhasEmp').innerHTML = lista.length ? lista.map((e) => `
       <tr class="clicavel" data-id="${e.id}">
-        <td><div class="empresa-cel"><span class="avatar">${esc(iniciais(e.fantasia || e.nome))}</span><div><b>${esc(e.nome)}</b><small>${doc(e.cnpj)}${e.municipio ? ` · ${esc(e.municipio)}/${esc(e.uf)}` : ''}</small>${EU.gestor && e.equipe ? `<small class="emp-equipe">${e.equipe.length ? `${icone('pessoas')} ${e.equipe.map((m) => esc(m.nome)).join(', ')}` : 'Sem funcionário'}</small>` : ''}</div></div></td>
-        <td class="ocultar-cel">${esc(e.regime)}</td>
-        <td>${chipCert(e)}</td>
-        <td>${chipEmissao(e.emissao)}</td>
-        <td class="num"><b>${brl(e.notasMes.valor)}</b><br><small>${e.notasMes.quantidade} nota(s)${e.pendentes ? ` · <span style="color:var(--atencao)">${e.pendentes} pendente(s)</span>` : ''}</small></td>
-        <td>${e.das ? `${chipDas(e.das.status)}<br><small>${comp(e.das.competencia)} · ${brl(e.das.valor)}</small>` : '<span class="chip neutro">—</span>'}</td>
-        <td class="acoes">${icone('seta')}</td>
-      </tr>`).join('') : `<tr><td colspan="7" class="vazio">${!empresas.length && !EU.gestor ? 'Você ainda não tem empresas. Clique em "Cadastrar empresa" ou peça ao responsável para passar as suas.' : 'Nenhuma empresa encontrada.'}</td></tr>`;
-    $$('#linhasEmp tr[data-id]').forEach((tr) => tr.addEventListener('click', () => { location.hash = `#/empresa/${tr.dataset.id}/notas`; }));
+        <td><div class="empresa-cel"><span class="avatar">${esc(iniciais(e.fantasia || e.nome))}</span><div><b>${esc(e.nome)}</b><small>${doc(e.cnpj)}${e.municipio ? ` · ${esc(e.municipio)}` : ''}${EU.gestor && e.equipe && e.equipe.length ? ` · ${e.equipe.map((m) => esc(m.nome.split(' ')[0])).join(', ')}` : ''}</small></div></div></td>
+        <td class="ocultar-cel">${esc(e.regime === 'Simples Nacional' ? 'Simples' : e.regime)}</td>
+        <td>${chipSit(sit.get(e.id))}</td>
+        <td class="num">${e.notasMes.quantidade ? `<b>${brl(e.notasMes.valor)}</b><br><small>${e.notasMes.quantidade} nota(s)</small>` : '<span class="suave">—</span>'}</td>
+        <td class="acoes"><a href="#/empresa/${e.id}" class="lnk">Abrir</a></td>
+      </tr>`).join('') : `<tr><td colspan="5" class="vazio">${!empresas.length && !EU.gestor ? 'Você ainda não tem empresas. Clique em "Nova empresa" ou peça ao responsável para passar as suas.' : 'Nenhuma empresa encontrada.'}</td></tr>`;
+    $$('#linhasEmp tr[data-id]').forEach((tr) => tr.addEventListener('click', (ev) => { if (!ev.target.closest('a')) location.hash = `#/empresa/${tr.dataset.id}`; }));
   };
   $('#buscaEmp').addEventListener('input', desenha);
-  $$('[data-f]').forEach((b) => b.addEventListener('click', () => { filtroEmp = b.dataset.f; $$('[data-f]').forEach((x) => x.classList.toggle('ativo', x === b)); desenha(); }));
+  $$('[data-f]').forEach((b) => b.addEventListener('click', () => { filtroEmp = b.dataset.f; $$('[data-f]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); }); desenha(); }));
   $('#novaEmp').addEventListener('click', cadastraEmpresa);
   desenha();
 }
@@ -230,6 +367,20 @@ async function cadastraEmpresa() {
 }
 
 // ---------- Empresa ----------
+// Abas agrupadas: Notas e cupons (serviço + venda) e Impostos (DAS + prazos e situação fiscal)
+const GRUPOS_ABA = [
+  ['geral', 'Visão geral', 'predio', ['geral']],
+  ['notas', 'Notas e cupons', 'nota', ['notas', 'vendas']],
+  ['das', 'Impostos', 'calc', ['das', 'obrigacoes']],
+  ['clientes', 'Clientes', 'pessoas', ['clientes']],
+  ['config', 'Configurações', 'engr', ['config']],
+];
+const SUBABAS = {
+  notas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
+  vendas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
+  das: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
+  obrigacoes: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
+};
 async function telaEmpresa(id, aba) {
   const el = $('#conteudo');
   if (!telaEmpresa.atual || telaEmpresa.atual !== id) el.innerHTML = '<p class="vazio">Carregando…</p>';
@@ -237,26 +388,59 @@ async function telaEmpresa(id, aba) {
   let d;
   try { d = await api(`/escritorio/empresas/${id}`); } catch (err) { el.innerHTML = `<p class="msg erro">${esc(err.message)}</p>`; return; }
   const e = d.empresa;
+  const alerta = e.situacaoFiscal && e.situacaoFiscal.regular === false;
   el.innerHTML = `
     <a class="migalha" href="#/empresas">${icone('volta')} Empresas</a>
-    <div class="cab">
+    <div class="cab empresa-cab">
       <div class="empresa-topo">
-        <span class="avatar">${esc(iniciais(e.fantasia || e.nome))}</span>
-        <div><h1>${esc(e.nome)}</h1>
-          <div class="meta"><span class="chip neutro">${doc(e.cnpj)}</span><span class="chip neutro">${esc(e.regime)}</span>${e.municipio ? `<span class="chip neutro">${esc(e.municipio)}/${esc(e.uf)}</span>` : ''}${chipCert(e)}${chipEmissao(e.emissao)}</div>
+        <span class="avatar grande">${esc(iniciais(e.fantasia || e.nome))}</span>
+        <div><h1>${esc(e.fantasia || e.nome)}</h1>
+          <div class="meta"><span class="suave">${doc(e.cnpj)}${e.municipio ? ` · ${esc(e.municipio)}/${esc(e.uf)}` : ''} · ${esc(e.regime)}</span>${chipCert(e)}${chipEmissao(e.emissao)}</div>
         </div>
       </div>
+      <div class="acoes-empresa">
+        <a class="btn primario grande" href="#/empresa/${id}/notas">${icone('nota')} Emitir nota</a>
+        <a class="btn grande" href="#/empresa/${id}/vendas">${icone('cupom')} Venda ou cupom</a>
+        ${/simples|mei/i.test(e.regime) ? `<a class="btn grande" href="#/empresa/${id}/das">${icone('calc')} Gerar DAS</a>` : ''}
+      </div>
     </div>
-    <nav class="abas">
-      <a href="#/empresa/${id}/notas" class="${aba === 'notas' ? 'ativo' : ''}">${icone('nota')} Notas fiscais</a>
-      <a href="#/empresa/${id}/vendas" class="${aba === 'vendas' ? 'ativo' : ''}">${icone('calc')} Vendas (NF-e/cupom)</a>
-      <a href="#/empresa/${id}/clientes" class="${aba === 'clientes' ? 'ativo' : ''}">${icone('pessoas')} Clientes <span class="cont-aba">${d.clientes.filter((c) => c.salvo).length}</span></a>
-      <a href="#/empresa/${id}/das" class="${aba === 'das' ? 'ativo' : ''}">${icone('calc')} PGDAS-D e DAS</a>
-      <a href="#/empresa/${id}/obrigacoes" class="${aba === 'obrigacoes' ? 'ativo' : ''}">${icone('fila')} Obrigações${e.situacaoFiscal && e.situacaoFiscal.regular === false ? ' <span class="cont-aba alerta">!</span>' : ''}</a>
-      <a href="#/empresa/${id}/config" class="${aba === 'config' ? 'ativo' : ''}">${icone('engr')} Configuração</a>
+    <nav class="abas" aria-label="Seções da empresa">
+      ${GRUPOS_ABA.map(([alvo, nome, ic, inclui]) => `<a href="#/empresa/${id}/${alvo}" class="${inclui.includes(aba) ? 'ativo' : ''}" ${inclui.includes(aba) ? 'aria-current="page"' : ''}>${icone(ic)} ${nome}${alvo === 'das' && alerta ? ' <span class="cont-aba alerta">!</span>' : ''}${alvo === 'clientes' ? ` <span class="cont-aba">${d.clientes.filter((c) => c.salvo).length}</span>` : ''}</a>`).join('')}
     </nav>
+    ${SUBABAS[aba] ? `<nav class="seg" aria-label="Escolha">${SUBABAS[aba].map(([a, t]) => `<a href="#/empresa/${id}/${a}" class="${a === aba ? 'ativo' : ''}">${t}</a>`).join('')}</nav>` : ''}
     <section id="abaCorpo"></section>`;
-  ({ notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
+  ({ geral: abaGeral, notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
+}
+
+// Visão geral: o mês da empresa, as últimas notas e os próximos prazos
+async function abaGeral(d) {
+  const e = d.empresa;
+  const el = $('#abaCorpo');
+  const sf = e.situacaoFiscal;
+  const [v, o] = await Promise.all([api(`/escritorio/empresas/${e.id}/vendas`).catch(() => null), api(`/escritorio/empresas/${e.id}/obrigacoes`).catch(() => null)]);
+  const ultimas = [
+    ...d.notas.map((n) => ({ em: n.enviadaEm || n.criadoEm, titulo: `${n.numero ? `NFS-e nº ${n.numero}` : 'NFS-e'} · ${n.tomador ? n.tomador.nome : ''}`, valor: n.valor, status: n.status, link: `#/empresa/${e.id}/notas` })),
+    ...(v ? v.vendas.filter((x) => x.ambiente === 'producao').map((x) => ({ em: x.criadoEm, titulo: `${x.modelo === 'nfe' ? 'NF-e' : 'Cupom'}${x.numero ? ` nº ${x.numero}` : ''} · ${(x.destinatario && x.destinatario.nome) || 'Consumidor'}`, valor: x.total, status: x.status, link: `#/empresa/${e.id}/vendas` })) : []),
+  ].sort((a, b) => String(b.em).localeCompare(String(a.em))).slice(0, 5);
+  const hoje = new Date().toISOString().slice(0, 10);
+  const prazos = o ? o.itens.filter((x) => x.status !== 'ok' && (x.status === 'atrasada' || x.data >= hoje)).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5) : [];
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  el.innerHTML = `
+    <section class="kpis tres" aria-label="Números do mês">
+      <div class="kpi"><span>Notas no mês</span><b>${brl(e.notasMes.valor)}</b><small>${e.notasMes.quantidade} nota(s) de serviço</small></div>
+      <div class="kpi"><span>${e.das ? `DAS de ${comp(e.das.competencia)}` : 'DAS'}</span><b>${e.das ? brl(e.das.valor) : '—'}</b><small>${e.das ? chipDas(e.das.status) : 'Sem apuração'}</small></div>
+      <div class="kpi"><span>Situação na Receita</span><b class="${!sf ? '' : sf.regular ? 'txt-ok' : 'txt-erro'}">${!sf ? 'Não consultada' : sf.erro ? 'Sem acesso' : sf.regular ? 'Regular' : 'Com pendências'}</b><small>${sf && sf.em ? `consultado em ${data(sf.em)}` : 'consulta mensal automática'}</small></div>
+    </section>
+    <div class="grade-2">
+      <section class="card sem-pad" aria-labelledby="tUlt">
+        <div class="card-topo"><h2 id="tUlt">Últimas notas</h2><a href="#/empresa/${e.id}/notas">Ver todas</a></div>
+        ${ultimas.length ? `<ul class="lista-simples">${ultimas.map((x) => { const [cls, txt] = STATUS_NOTA[x.status] || (x.status === 'cancelada' ? ['neutro', 'Cancelada'] : ['neutro', x.status]); return `<li><a href="${x.link}"><span class="txt"><b>${esc(x.titulo)}</b><small>${data(x.em)}</small></span><b>${brl(x.valor)}</b><span class="chip ${cls}">${txt}</span></a></li>`; }).join('')}</ul>` : '<p class="vazio">Nenhuma nota ainda.</p>'}
+      </section>
+      <section class="card sem-pad" aria-labelledby="tPrazos">
+        <div class="card-topo"><h2 id="tPrazos">Próximos prazos</h2><a href="#/empresa/${e.id}/obrigacoes">Calendário</a></div>
+        ${prazos.length ? `<ul class="lista-simples">${prazos.map((x) => `<li><a href="#/empresa/${e.id}/${x.tipo === 'das' ? 'das' : 'obrigacoes'}"><span class="dia ${x.status === 'atrasada' ? 'atrasado' : ''}"><b>${x.data.slice(8, 10)}</b><small>${MES[+x.data.slice(5, 7) - 1]}</small></span><span class="txt"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe || '')}</small></span><span class="chip ${ST_OBR[x.status][0]}">${ST_OBR[x.status][1]}</span></a></li>`).join('')}</ul>` : `<p class="tudo-certo">${icone('check')} Nada pendente.</p>`}
+      </section>
+    </div>`;
 }
 
 // ----- Vendas: NF-e (venda) e NFC-e (cupom) pela Focus -----
@@ -610,7 +794,7 @@ async function telaObrigacoes() {
   if (est.empresa && !o.empresas.some((x) => x.id === est.empresa)) est.empresa = '';
   const tiposPresentes = Object.keys(o.tipos).filter((t) => o.itens.some((x) => x.tipo === t));
   el.innerHTML = `
-    <div class="cab"><div><h1>Obrigações</h1><p>O que vence de ${comp(o.de)} a ${comp(o.ate)}. Escolha a empresa, o tipo de guia e a situação.</p></div></div>
+    <div class="cab"><div><h1>Impostos e prazos</h1><p>O que vence de ${comp(o.de)} a ${comp(o.ate)}. Escolha a empresa, o tipo de guia e a situação.</p></div></div>
     <div class="filtros-obr">
       <label class="campo"><span>Empresa</span><select id="oEmp"><option value="">Todas as empresas (${o.empresas.length})</option>${o.empresas.map((x) => `<option value="${x.id}" ${est.empresa === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
       <div><span class="rotulo">Tipo de guia</span><div class="filtros" id="oTipos"><button class="filtro" data-t="">Todas</button>${tiposPresentes.map((t) => `<button class="filtro" data-t="${t}">${esc(o.tipos[t])}</button>`).join('')}</div></div>
@@ -1327,7 +1511,7 @@ function telaConta() {
       await api('/equipe-minha-senha', { body: { atual: $('#sAtual').value, nova: $('#sNova').value } });
       EU.usuario.trocarSenha = false;
       aviso('Senha trocada.');
-      location.hash = '#/assistente';
+      location.hash = '#/inicio';
     } catch (err) { erro(err.message); }
   });
 }

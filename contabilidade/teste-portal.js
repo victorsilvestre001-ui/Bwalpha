@@ -899,7 +899,7 @@ const notas = require('./portal/notas');
       });
       const dbT = require('./portal/db');
       const antesMov = JSON.parse(JSON.stringify(dbT.lista('apuracoes', (x) => x.usuarioId === idAp)));
-      r = await req('POST', '/api/admin/portal/escritorio/movimento?meses=3', null, admin);
+      r = await req('POST', '/api/admin/portal/escritorio/movimento?meses=6', null, admin);
       assert.strictEqual(r.status, 200, JSON.stringify(r.json));
       const mv = r.json.empresas.find((x) => x.id === idAp);
       assert.ok(mv && !mv.erro, JSON.stringify(mv));
@@ -1020,7 +1020,7 @@ const notas = require('./portal/notas');
       console.log('ok parcelamento');
 
       // Calendário de obrigações: DAS, parcela e marcação manual
-      r = await req('GET', `/api/admin/portal/escritorio/empresas/${idAp}/obrigacoes`, null, admin);
+      r = await req('GET', `/api/admin/portal/escritorio/empresas/${idAp}/obrigacoes?de=2026-07`, null, admin);
       assert.ok(r.json.itens.some((x) => x.chave === 'parcela-parcelamento' && x.ref === mesAtual && x.status === 'guia'), 'parcela do mês com guia');
       const dasItem = r.json.itens.find((x) => /^DAS do Simples/.test(x.titulo) && x.competencia === '2026-08');
       assert.ok(dasItem && dasItem.status === 'atrasada' && dasItem.link, 'guia vencida e não paga aparece atrasada, com o link');
@@ -1028,7 +1028,7 @@ const notas = require('./portal/notas');
       assert.deepStrictEqual(semReg.map((x) => [x.tipo, x.status]), [['das', 'conferir']], 'sem registro nenhum: a conferir, não atrasada');
       const qualquer = r.json.itens.find((x) => x.status !== 'ok' && !x.automatico) || r.json.itens.find((x) => x.status !== 'ok');
       assert.strictEqual((await req('POST', `/api/admin/portal/escritorio/empresas/${idAp}/obrigacoes`, { chave: qualquer.chave, ref: qualquer.ref }, admin)).status, 200);
-      assert.ok((await req('GET', `/api/admin/portal/escritorio/empresas/${idAp}/obrigacoes`, null, admin)).json.itens.find((x) => x.chave === qualquer.chave && x.ref === qualquer.ref).status === 'ok', 'marcado como feito');
+      assert.ok((await req('GET', `/api/admin/portal/escritorio/empresas/${idAp}/obrigacoes?de=2026-07`, null, admin)).json.itens.find((x) => x.chave === qualquer.chave && x.ref === qualquer.ref).status === 'ok', 'marcado como feito');
       r = await req('GET', '/api/admin/portal/escritorio/obrigacoes', null, admin);
       assert.ok(r.json.itens.length && r.json.resumo && typeof r.json.resumo.atrasadas === 'number');
       console.log('ok obrigações');

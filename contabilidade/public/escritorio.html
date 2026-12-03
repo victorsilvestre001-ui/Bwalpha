@@ -13,6 +13,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
   <symbol id="i-predio" viewBox="0 0 24 24"><path d="M3 21h18M5 21V5l8-3v19M13 8h6v13M8 9h2M8 13h2M8 17h2M16 12h1M16 16h1"/></symbol>
   <symbol id="i-nota" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
   <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></symbol>
@@ -53,19 +54,15 @@
 <div id="app" class="app" hidden>
   <aside class="lateral">
     <div class="logo-g"><span class="mono">VJ</span><div><b>V&amp;J</b><small>Escritório</small></div></div>
-    <nav>
-      <a href="#/assistente" data-menu="assistente"><svg class="i"><use href="#i-raio"/></svg>Pedidos</a>
+    <nav aria-label="Menu principal">
+      <a href="#/inicio" data-menu="inicio"><svg class="i"><use href="#i-casa"/></svg>Início</a>
       <a href="#/empresas" data-menu="empresas"><svg class="i"><use href="#i-predio"/></svg>Empresas</a>
-      <a href="#/pedidos" data-menu="pedidos"><svg class="i"><use href="#i-fila"/></svg>Fila de notas<span class="contador" id="contPedidos" hidden></span></a>
-      <a href="#/cupom" data-menu="cupom"><svg class="i"><use href="#i-cupom"/></svg>Cupom fiscal</a>
-      <a href="#/obrigacoes" data-menu="obrigacoes"><svg class="i"><use href="#i-calc"/></svg>Obrigações</a>
-      <a href="#/whatsapp" data-menu="whatsapp" id="menuWhats" hidden><svg class="i"><use href="#i-link"/></svg>WhatsApp</a>
-      <a href="#/integra" data-menu="integra"><svg class="i"><use href="#i-engr"/></svg>Integra Contador</a>
-      <a href="#/equipe" data-menu="equipe" id="menuEquipe" hidden><svg class="i"><use href="#i-pessoas"/></svg>Equipe</a>
+      <a href="#/pedidos" data-menu="notas"><svg class="i"><use href="#i-nota"/></svg>Notas e cupons<span class="contador" id="contPedidos" hidden></span></a>
+      <a href="#/obrigacoes" data-menu="obrigacoes"><svg class="i"><use href="#i-calc"/></svg>Impostos e prazos<span class="contador alerta" id="contAtraso" hidden></span></a>
     </nav>
     <div class="lateral-pe">
-      <a href="#/conta" data-menu="conta" id="menuConta" hidden><span class="avatar mini" id="contaIni"></span><span class="conta-nome"><b id="contaNome"></b><small id="contaPapel"></small></span></a>
-      <a href="/admin" id="menuAdmin"><svg class="i"><use href="#i-link"/></svg>Contatos e outras ferramentas</a>
+      <a href="#/config" data-menu="config"><svg class="i"><use href="#i-engr"/></svg>Configurações</a>
+      <a href="#/conta" id="menuConta" hidden><span class="avatar mini" id="contaIni"></span><span class="conta-nome"><b id="contaNome"></b><small id="contaPapel"></small></span></a>
       <a href="#" id="sair"><svg class="i"><use href="#i-sair"/></svg>Sair</a>
     </div>
   </aside>
