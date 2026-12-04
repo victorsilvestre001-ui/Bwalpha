@@ -1135,6 +1135,104 @@ const notas = require('./portal/notas');
     assert.ok(Array.isArray((await req('GET', '/api/portal/das')).json.meses));
   }
 
+  // Assistente (chat) do painel: IA simulada; consulta roda sozinha, ação espera o cartão ser confirmado
+  {
+    const chat = require('./portal/chat');
+    const db = require('./portal/db');
+    const sse = async (url, body) => {
+      const r = await fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...admin }, body: JSON.stringify(body) });
+      const t = await r.text();
+      if (r.status !== 200) return { status: r.status, json: JSON.parse(t) };
+      return { status: 200, eventos: t.split('\n\n').filter((p) => p.startsWith('data: ')).map((p) => JSON.parse(p.slice(6))) };
+    };
+    // Sem chave da IA: avisa que falta ligar
+    assert.strictEqual((await req('GET', '/api/admin/portal/escritorio/assistente', null, admin)).json.ativo, false);
+    assert.strictEqual((await sse('/api/admin/portal/escritorio/assistente/mensagem', { texto: 'oi' })).status, 503);
+    const roteiro = [];
+    const pedidos = [];
+    chat._setCliente({ beta: { messages: { stream(p) {
+      pedidos.push(JSON.parse(JSON.stringify(p)));
+      const final = roteiro.shift()(p);
+      return {
+        async *[Symbol.asyncIterator]() {
+          for (const b of final.content) {
+            if (b.type === 'text') yield { type: 'content_block_delta', delta: { type: 'text_delta', text: b.text } };
+            if (b.type === 'tool_use') yield { type: 'content_block_start', content_block: b };
+          }
+        },
+        finalMessage: async () => final,
+      };
+    } } } });
+    const ultimo = (p) => p.messages[p.messages.length - 1];
+    const fim = (r) => r.eventos.find((e) => e.fim).conversa;
+    // Anexo: só tipos aceitos; volta como imagem para a IA
+    let a = await fetch(base + '/api/admin/portal/escritorio/assistente/anexos', { method: 'POST', headers: { ...admin, 'Content-Type': 'application/zip', 'x-nome': 'x.zip' }, body: Buffer.from('PK') });
+    assert.strictEqual(a.status, 400);
+    a = await fetch(base + '/api/admin/portal/escritorio/assistente/anexos', { method: 'POST', headers: { ...admin, 'Content-Type': 'image/png', 'x-nome': encodeURIComponent('cartão cnpj.png') }, body: Buffer.from([137, 80, 78, 71, 1, 2, 3]) });
+    const anexo = await a.json();
+    assert.strictEqual(anexo.nome, 'cartão cnpj.png');
+    roteiro.push((p) => {
+      assert.strictEqual(p.model, 'claude-opus-5-5');
+      assert.ok(p.tools.some((t) => t.name === 'emitir_nfe'));
+      const c = p.messages[0].content;
+      assert.strictEqual(c[0].type, 'image', 'o anexo vai como imagem');
+      assert.strictEqual(c[0].source.data, Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString('base64'));
+      return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu1', name: 'listar_empresas', input: {} }] };
+    });
+    roteiro.push((p) => {
+      const res = ultimo(p).content[0];
+      assert.strictEqual(res.tool_use_id, 'tu1');
+      assert.ok(JSON.parse(res.content).some((e) => e.id === idMaria), 'a consulta rodou sozinha com o login de quem pediu');
+      return { stop_reason: 'tool_use', content: [{ type: 'text', text: 'Achei a empresa.' }, { type: 'tool_use', id: 'tu2', name: 'pedir_certidoes', input: { empresa_id: idMaria } }] };
+    });
+    let r2 = await sse('/api/admin/portal/escritorio/assistente/mensagem', { texto: 'Pede as certidões da Maria', anexos: [anexo.id] });
+    let conv = fim(r2);
+    assert.ok(r2.eventos.some((e) => e.texto === 'Achei a empresa.'));
+    assert.ok(r2.eventos.some((e) => e.cartoes && e.cartoes[0].titulo === 'Pedir certidões negativas'));
+    assert.strictEqual(conv.pendente, true);
+    assert.ok(!db.acha('certidoes', (x) => x.empresaId === idMaria && x.status !== 'concluido'), 'nada acontece antes de confirmar');
+    assert.deepStrictEqual(conv.itens.map((i) => i.quem), ['eu', 'ia', 'cartao']);
+    assert.strictEqual(conv.itens[0].anexos[0].nome, 'cartão cnpj.png');
+    // Confirmar: a ação roda e a IA recebe o resultado
+    roteiro.push((p) => {
+      const res = ultimo(p).content.find((b) => b.tool_use_id === 'tu2');
+      assert.ok(!res.is_error, res.content);
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pedido feito.' }] };
+    });
+    r2 = await sse(`/api/admin/portal/escritorio/assistente/${conv.id}/confirmar`, { decisoes: { tu2: true } });
+    assert.ok(r2.eventos.some((e) => e.acao && e.acao.ok && /certidões/.test(e.acao.texto)));
+    assert.ok(db.acha('certidoes', (x) => x.empresaId === idMaria && x.status !== 'concluido'), 'certidões pedidas depois do sim');
+    conv = fim(r2);
+    assert.deepStrictEqual(conv.itens.map((i) => i.quem), ['eu', 'ia', 'acao', 'ia']);
+    assert.strictEqual((await sse(`/api/admin/portal/escritorio/assistente/${conv.id}/confirmar`, { decisoes: {} })).status, 409);
+    // Entrada inválida volta como erro para a IA; cartão não confirmado + nova mensagem = "não fez"
+    roteiro.push(() => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu3', name: 'emitir_nfse', input: { empresa_id: idMaria, documento_cliente: '52998224725', descricao: 'x' } }] }));
+    roteiro.push((p) => {
+      assert.ok(ultimo(p).content[0].is_error && /valor/.test(ultimo(p).content[0].content));
+      return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu4', name: 'gerar_guia_das', input: { empresa_id: idMaria, competencia: '2026-11' } }] };
+    });
+    r2 = await sse('/api/admin/portal/escritorio/assistente/mensagem', { conversa: conv.id, texto: 'Emite nota e gera o DAS' });
+    assert.strictEqual(fim(r2).pendente, true);
+    roteiro.push((p) => {
+      const c = ultimo(p).content;
+      assert.ok(c[0].tool_use_id === 'tu4' && c[0].is_error, 'cartão sem resposta vira "não fez"');
+      assert.strictEqual(c[c.length - 1].text, 'Na verdade, deixa para amanhã');
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Combinado.' }] };
+    });
+    r2 = await sse('/api/admin/portal/escritorio/assistente/mensagem', { conversa: conv.id, texto: 'Na verdade, deixa para amanhã' });
+    assert.strictEqual(fim(r2).pendente, false);
+    // Lista e anexo só para quem criou
+    const lista = (await req('GET', '/api/admin/portal/escritorio/assistente', null, admin)).json;
+    assert.strictEqual(lista.ativo, true);
+    assert.ok(lista.conversas.some((c) => c.id === conv.id && c.titulo === 'Pede as certidões da Maria'));
+    assert.strictEqual((await fetch(`${base}/api/admin/portal/escritorio/assistente/anexos/${anexo.id}`, { headers: admin })).status, 200);
+    assert.strictEqual((await req('GET', `/api/admin/portal/escritorio/assistente/${conv.id}`)).status, 401, 'sem login não lê');
+    assert.strictEqual(roteiro.length, 0);
+    chat._setCliente(null);
+    db.remove('certidoes', (x) => x.empresaId === idMaria);
+    console.log('ok assistente (chat)');
+  }
+
   // Login e saída
   await req('POST', '/api/portal/sair');
   assert.strictEqual((await req('GET', '/api/portal/eu')).status, 401);

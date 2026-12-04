@@ -135,7 +135,7 @@ function desenhaConta() {
 window.addEventListener('hashchange', rota);
 
 // Menu: 4 seções + Configurações. Cada rota acende o item da seção a que pertence.
-const SECAO = { '': 'inicio', inicio: 'inicio', empresas: 'empresas', empresa: 'empresas', pedidos: 'notas', cupom: 'notas', obrigacoes: 'obrigacoes', config: 'config', integra: 'config', whatsapp: 'config', equipe: 'config', conta: 'config', assistente: 'inicio' };
+const SECAO = { '': 'inicio', inicio: 'inicio', empresas: 'empresas', empresa: 'empresas', pedidos: 'notas', cupom: 'notas', obrigacoes: 'obrigacoes', config: 'config', integra: 'config', whatsapp: 'config', equipe: 'config', conta: 'config', assistente: 'config', chat: 'chat' };
 function rota() {
   const partes = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
   const secao = SECAO[partes[0]] || 'inicio';
@@ -151,6 +151,7 @@ function rota() {
   if (partes[0] === 'conta' && EU.usuario) return telaConta();
   if (partes[0] === 'config') return telaConfig();
   if (partes[0] === 'assistente') return telaAssistente();
+  if (partes[0] === 'chat') return telaChat();
   if (partes[0] === 'empresas') return telaEmpresas();
   return telaInicio();
 }
@@ -282,6 +283,8 @@ async function telaInicio() {
     ev.preventDefault();
     const pedido = $('#pedirTxt').value.trim();
     if (!pedido) return;
+    // Com a IA ligada, o pedido vai para o Assistente (conversa); sem ela, o pedido por frase de sempre
+    if (await chatAtivo()) { sessionStorage.setItem('chatPergunta', pedido); location.hash = '#/chat'; return; }
     const btn = ev.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Fazendo…';
     let reg;
     try { const r = await executaPedido(pedido); reg = { pedido, ok: true, resposta: r.texto, link: r.link }; } catch (err) { reg = { pedido, ok: false, resposta: err.message }; }

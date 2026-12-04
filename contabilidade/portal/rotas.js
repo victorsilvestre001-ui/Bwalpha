@@ -1793,5 +1793,8 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
   }
   admin.post('/escritorio/rotinas', soGestor, async (req, res) => res.json(await rotinas()));
 
+  // Assistente (chat) do painel: a IA usa estas mesmas rotas, com o login de quem está pedindo
+  admin.use('/escritorio/assistente', require('./chat').rotas({ assistente }));
+
   return { portal: r, publico, admin, enviaPdfNota, enviaPdfDas, rotinas };
 };

@@ -27,6 +27,10 @@
   <symbol id="i-chave" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></symbol>
   <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
   <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
   <symbol id="i-raio" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
   <symbol id="i-pessoas" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
   <symbol id="i-cupom" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></symbol>
@@ -55,6 +59,7 @@
   <aside class="lateral">
     <div class="logo-g"><span class="mono">VJ</span><div><b>V&amp;J</b><small>Escritório</small></div></div>
     <nav aria-label="Menu principal">
+      <a href="#/chat" data-menu="chat" class="menu-chat"><svg class="i"><use href="#i-chat"/></svg>Assistente</a>
       <a href="#/inicio" data-menu="inicio"><svg class="i"><use href="#i-casa"/></svg>Início</a>
       <a href="#/empresas" data-menu="empresas"><svg class="i"><use href="#i-predio"/></svg>Empresas</a>
       <a href="#/pedidos" data-menu="notas"><svg class="i"><use href="#i-nota"/></svg>Notas e cupons<span class="contador" id="contPedidos" hidden></span></a>
@@ -72,6 +77,7 @@
 <dialog id="dlg" class="dlg"><div id="dlgCorpo"></div></dialog>
 <div id="aviso" class="aviso" hidden></div>
 <script src="venda-rapida.js"></script>
+<script src="chat.js"></script>
 <script src="escritorio.js"></script>
 </body>
 </html>
