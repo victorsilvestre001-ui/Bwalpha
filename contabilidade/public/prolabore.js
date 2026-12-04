@@ -5,6 +5,62 @@
 const numBR = (v) => Number(String(v ?? '').replace(/\./g, '').replace(',', '.'));
 const smTxt = (v) => String(v).replace('.', ',');
 
+// Dados que o eSocial pede de cada pessoa (a Receita não fornece CPF de terceiros: vêm do cadastro)
+const ES_CAMPOS = {
+  socio: [['cpf', 'CPF'], ['nascimento', 'data de nascimento'], ['cbo', 'CBO']],
+  empregado: [['cpf', 'CPF'], ['nascimento', 'data de nascimento'], ['sexo', 'sexo'], ['racaCor', 'raça/cor'], ['grauInstr', 'grau de instrução'], ['admissao', 'data de admissão'], ['cargo', 'cargo'], ['cbo', 'CBO'], ['horasSemana', 'horas por semana'], ['jornada', 'jornada']],
+};
+const ES_EXTRA = { empregado: ['matricula'], socio: [] };
+const faltaEs = (p, tipo) => ES_CAMPOS[tipo].filter(([k]) => p[k] == null || p[k] === '').map(([, n]) => n);
+const soEs = (p, tipo) => Object.fromEntries([...ES_CAMPOS[tipo].map(([k]) => k), ...ES_EXTRA[tipo]].filter((k) => p[k] != null && p[k] !== '').map((k) => [k, p[k]]));
+function botaoEs(p, tipo, i) {
+  const falta = faltaEs(p, tipo);
+  return falta.length
+    ? `<button type="button" class="btn pl-es falta" data-es="${i}" title="Falta: ${esc(falta.join(', '))}">Completar (${falta.length})</button>`
+    : `<button type="button" class="btn pl-es ok" data-es="${i}" title="Dados completos para o eSocial">${icone('check')} Completo</button>`;
+}
+const GRAUS = [['01', 'Analfabeto'], ['02', 'Até o 5º ano incompleto'], ['03', '5º ano completo'], ['04', 'Do 6º ao 9º ano incompleto'], ['05', 'Fundamental completo'], ['06', 'Médio incompleto'], ['07', 'Médio completo'], ['08', 'Superior incompleto'], ['09', 'Superior completo'], ['10', 'Pós-graduação'], ['11', 'Mestrado'], ['12', 'Doutorado']];
+const RACAS = [['1', 'Branca'], ['2', 'Preta'], ['3', 'Parda'], ['4', 'Amarela'], ['5', 'Indígena']];
+const opcoes = (lista, atual) => `<option value="">Escolha…</option>${lista.map(([v, t]) => `<option value="${v}"${String(atual ?? '') === v ? ' selected' : ''}>${t}</option>`).join('')}`;
+const cpfTela = (c) => { const d = String(c || '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : d; };
+async function editaEs(p, tipo, redesenha) {
+  const v = (k) => esc(p[k] ?? '');
+  const comum = `
+    <label class="campo"><span>CPF</span><input id="esCpf" inputmode="numeric" maxlength="14" value="${esc(cpfTela(p.cpf))}" placeholder="000.000.000-00"></label>
+    <label class="campo"><span>Data de nascimento</span><input id="esNasc" type="date" value="${v('nascimento')}"></label>`;
+  const corpo = tipo === 'socio' ? `<div class="pl-es-form">${comum}
+    <label class="campo"><span>CBO <small>(121010 = diretor geral de empresa)</small></span><input id="esCbo" inputmode="numeric" maxlength="6" value="${esc(p.cbo || '121010')}"></label></div>`
+    : `<div class="pl-es-form">${comum}
+    <label class="campo"><span>Sexo</span><select id="esSexo">${opcoes([['M', 'Masculino'], ['F', 'Feminino']], p.sexo)}</select></label>
+    <label class="campo"><span>Raça/cor</span><select id="esRaca">${opcoes(RACAS, p.racaCor)}</select></label>
+    <label class="campo"><span>Grau de instrução</span><select id="esGrau">${opcoes(GRAUS, p.grauInstr)}</select></label>
+    <label class="campo"><span>Data de admissão</span><input id="esAdm" type="date" value="${v('admissao')}"></label>
+    <label class="campo"><span>Cargo</span><input id="esCargo" maxlength="100" value="${v('cargo')}" placeholder="Ex.: Auxiliar administrativo"></label>
+    <label class="campo"><span>CBO do cargo <small>(6 dígitos)</small></span><input id="esCbo" inputmode="numeric" maxlength="6" value="${v('cbo')}" placeholder="Ex.: 411005"></label>
+    <label class="campo"><span>Horas por semana</span><input id="esHoras" inputmode="decimal" value="${esc(p.horasSemana ?? 44)}"></label>
+    <label class="campo"><span>Matrícula <small>(vazio = automática)</small></span><input id="esMat" maxlength="30" value="${v('matricula')}"></label>
+    <label class="campo largo"><span>Jornada</span><input id="esJorn" maxlength="999" value="${esc(p.jornada || 'Segunda a sexta, 08:00 às 12:00 e 13:00 às 17:00; sábado, 08:00 às 12:00')}"></label></div>`;
+  const r = await dialogo({
+    titulo: `Dados para o eSocial: ${esc(p.nome || (tipo === 'socio' ? 'sócio' : 'funcionário'))}`,
+    sub: tipo === 'socio' ? 'O pró-labore vai no eSocial com o CPF, o nascimento e a ocupação do sócio.' : 'O que vai na admissão (S-2200). Os dados pessoais estão no documento do funcionário.',
+    corpo,
+    botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Guardar', classe: 'primario', acao: () => {
+      const g = (id) => { const el = $(id); return el ? el.value.trim() : undefined; };
+      const cpf = g('#esCpf').replace(/\D/g, '');
+      if (cpf && cpf.length !== 11) throw new Error('O CPF tem 11 dígitos.');
+      const cbo = g('#esCbo').replace(/\D/g, '');
+      if (cbo && cbo.length !== 6) throw new Error('O CBO tem 6 dígitos.');
+      const novo = { cpf, nascimento: g('#esNasc'), cbo };
+      if (tipo === 'empregado') Object.assign(novo, { sexo: g('#esSexo'), racaCor: g('#esRaca'), grauInstr: g('#esGrau'), admissao: g('#esAdm'), cargo: g('#esCargo'), horasSemana: g('#esHoras') ? numBR(g('#esHoras')) : '', jornada: g('#esJorn'), matricula: g('#esMat') });
+      return novo;
+    } }],
+  });
+  if (!r) return;
+  Object.assign(p, r);
+  redesenha();
+  aviso('Dados guardados. Clique em Salvar para gravar.');
+}
+
 async function abaProlabore(d) {
   const e = d.empresa;
   const corpo = $('#abaCorpo');
@@ -33,7 +89,7 @@ async function abaProlabore(d) {
           <button type="button" class="btn" id="plAplica">Aplicar</button>
         </div>
         <div class="tabela-rolar"><table class="tabela pl-tabela">
-          <thead><tr><th>Sócio</th><th>Salários mínimos</th><th>Dependentes</th><th class="num">Bruto</th><th class="num">INSS</th><th class="num">IRRF</th><th class="num">Líquido</th><th><span class="sr">Remover</span></th></tr></thead>
+          <thead><tr><th>Sócio</th><th>Salários mínimos</th><th>Dependentes</th><th class="num">Bruto</th><th class="num">INSS</th><th class="num">IRRF</th><th class="num">Líquido</th><th>eSocial</th><th><span class="sr">Remover</span></th></tr></thead>
           <tbody id="plLinhas"></tbody>
         </table></div>
         <button type="button" class="btn" id="plMais">${icone('mais')} Adicionar sócio</button>
@@ -42,7 +98,7 @@ async function abaProlabore(d) {
     <section class="card pl-card" aria-labelledby="tFunc">
       <div class="card-topo"><h2 id="tFunc">Funcionários</h2><small class="suave">CLT: INSS, IRRF, FGTS e custo com férias e 13º</small></div>
       <div class="tabela-rolar"><table class="tabela pl-tabela">
-        <thead><tr><th>Funcionário</th><th>Salário (R$)</th><th>Dependentes</th><th class="num">INSS</th><th class="num">IRRF</th><th class="num">FGTS</th><th class="num">Líquido</th><th class="num">Custo/mês</th><th><span class="sr">Remover</span></th></tr></thead>
+        <thead><tr><th>Funcionário</th><th>Salário (R$)</th><th>Dependentes</th><th class="num">INSS</th><th class="num">IRRF</th><th class="num">FGTS</th><th class="num">Líquido</th><th class="num">Custo/mês</th><th>eSocial</th><th><span class="sr">Remover</span></th></tr></thead>
         <tbody id="plFuncs"></tbody>
       </table></div>
       <button type="button" class="btn" id="plMaisF">${icone('mais')} Adicionar funcionário</button>
@@ -68,8 +124,9 @@ async function abaProlabore(d) {
         <td><input class="pl-num" data-k="salario" inputmode="decimal" value="${f.salario ? smTxt(f.salario) : ''}" placeholder="0,00" aria-label="Salário"></td>
         <td><input class="pl-num" data-k="dependentes" inputmode="numeric" value="${f.dependentes || 0}" aria-label="Dependentes para o IR"></td>
         <td class="num" data-c="inss">—</td><td class="num" data-c="irrf">—</td><td class="num" data-c="fgts">—</td><td class="num" data-c="liquido">—</td><td class="num" data-c="custo">—</td>
+        <td>${botaoEs(f, 'empregado', i)}</td>
         <td><button type="button" class="btn-icone" data-rem="${i}" aria-label="Remover funcionário">×</button></td>
-      </tr>`).join('') : '<tr><td colspan="9" class="suave">Nenhum funcionário. Clique em Adicionar funcionário.</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="10" class="suave">Nenhum funcionário. Clique em Adicionar funcionário.</td></tr>';
   };
   const linhas = () => {
     linhasF();
@@ -79,12 +136,13 @@ async function abaProlabore(d) {
         <td><input class="pl-num" data-k="salariosMinimos" inputmode="decimal" value="${s.salariosMinimos != null ? smTxt(s.salariosMinimos) : ''}" placeholder="${s.valor ? 'valor fixo' : '1'}" aria-label="Salários mínimos"></td>
         <td><input class="pl-num" data-k="dependentes" inputmode="numeric" value="${s.dependentes || 0}" aria-label="Dependentes para o IR"></td>
         <td class="num" data-c="bruto">—</td><td class="num" data-c="inss">—</td><td class="num" data-c="irrf">—</td><td class="num" data-c="liquido">—</td>
+        <td>${botaoEs(s, 'socio', i)}</td>
         <td><button type="button" class="btn-icone" data-rem="${i}" aria-label="Remover sócio">×</button></td>
-      </tr>`).join('') : '<tr><td colspan="8" class="suave">Nenhum sócio com pró-labore.</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="9" class="suave">Nenhum sócio com pró-labore.</td></tr>';
   };
   const pedido = () => ({
-    socios: socios.map((s) => ({ nome: s.nome, salariosMinimos: s.salariosMinimos, valor: s.salariosMinimos == null ? s.valor : null, dependentes: s.dependentes })),
-    empregados: empregados.map((f) => ({ nome: f.nome, salario: f.salario, dependentes: f.dependentes })),
+    socios: socios.map((s) => ({ nome: s.nome, salariosMinimos: s.salariosMinimos, valor: s.salariosMinimos == null ? s.valor : null, dependentes: s.dependentes, ...soEs(s, 'socio') })),
+    empregados: empregados.map((f) => ({ nome: f.nome, salario: f.salario, dependentes: f.dependentes, ...soEs(f, 'empregado') })),
     inicio: $('#plInicio').value || null,
     rbt12: $('#plRbt').value ? numBR($('#plRbt').value) : null,
   });
@@ -171,6 +229,8 @@ async function abaProlabore(d) {
   });
   $('#plLinhas').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-rem]');
+    const es = ev.target.closest('[data-es]');
+    if (es) { editaEs(socios[+es.dataset.es], 'socio', () => { linhas(); recalcula(); }); return; }
     if (!b) return;
     socios.splice(+b.dataset.rem, 1);
     linhas(); recalcula();
@@ -187,6 +247,8 @@ async function abaProlabore(d) {
   });
   $('#plFuncs').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-rem]');
+    const es = ev.target.closest('[data-es]');
+    if (es) { editaEs(empregados[+es.dataset.es], 'empregado', () => { linhasF(); recalcula(); }); return; }
     if (!b) return;
     empregados.splice(+b.dataset.rem, 1);
     linhasF(); recalcula();

@@ -450,6 +450,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .pl-tabela input.pl-num { width: 84px; }
 .pl-tabela input.pl-nome { min-width: 160px; }
 .pl-tabela td { vertical-align: middle; }
+.pl-es { white-space: nowrap; font-size: .85rem; padding: 5px 10px; }
+.pl-es.falta { border-color: var(--atencao, #c98a00); color: var(--atencao, #9a6a00); }
+.pl-es.ok { color: var(--ok, #1d7a46); }
+.pl-es-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.pl-es-form .largo { grid-column: 1 / -1; }
+.pl-es-form select, .pl-es-form input { width: 100%; }
 .btn-icone { border: 0; background: transparent; color: var(--erro); font-size: 1.3rem; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
 .btn-icone:hover { background: var(--erro-bg); }
 #plMais { margin-top: 10px; }
@@ -485,3 +491,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .tabela-rolagem { max-height: 60vh; overflow: auto; }
 .tabela-rolagem .lista-dlg { margin: 6px 0 0; padding-left: 18px; }
 @media (max-width: 640px) { .rotina-mes { flex-direction: column; align-items: flex-start; } }
+/* eSocial */
+.es-topo.testes { border-left: 4px solid var(--atencao, #c98a00); }
+.es-topo.producao { border-left: 4px solid var(--ok, #1d7a46); }
+.es-pend, .es-erros { margin: 6px 0 12px; padding-left: 20px; }
+.es-erros { color: var(--erro, #b42318); font-size: .88rem; }
+.es-comp { max-width: 180px; margin: 0; }
+.es-etapas { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; counter-reset: etapa; }
+.es-etapa { border: 1px solid var(--borda, #d8dce3); border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; }
+.es-etapa.ok { background: var(--ok-bg, #f0faf4); }
+.es-etapa.erro { border-color: var(--erro, #b42318); }
+.es-etapa-cab { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
+.es-etapa-cab b::before { counter-increment: etapa; content: counter(etapa) ". "; color: var(--suave, #64748b); }
+.es-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: end; }
+.es-form fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 14px; flex-wrap: wrap; }
+.es-form fieldset legend { font-size: .86rem; margin-bottom: 6px; }
+.es-form .check, .es-form .radio { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.es-form .check input, .es-form .radio input { width: auto; }

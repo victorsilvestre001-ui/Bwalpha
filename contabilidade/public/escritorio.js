@@ -37,7 +37,7 @@ async function api(caminho, { method, body } = {}) {
     if (api.versao && api.versao !== versao) { aviso('Saiu uma versão nova do painel. Atualizando…'); setTimeout(() => location.reload(), 800); throw new Error('Painel atualizado. Faça o pedido de novo em instantes.'); }
     api.versao = versao;
   }
-  if (!r.ok) throw Object.assign(new Error(j.erro || 'Erro inesperado'), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j.erro || 'Erro inesperado'), { status: r.status, dados: j });
   return j;
 }
 
@@ -437,7 +437,7 @@ async function cadastraEmpresa() {
 // ---------- Empresa ----------
 // Abas agrupadas: Notas e cupons (serviço + venda) e Impostos (DAS + prazos e situação fiscal)
 const GRUPOS_ABA = [
-  ['geral', 'Visão geral', 'predio', ['geral', 'prolabore']],
+  ['geral', 'Visão geral', 'predio', ['geral', 'prolabore', 'esocial']],
   ['notas', 'Notas e cupons', 'nota', ['notas', 'vendas']],
   ['das', 'Impostos', 'calc', ['das', 'obrigacoes']],
   ['clientes', 'Clientes', 'pessoas', ['clientes']],
@@ -448,8 +448,9 @@ const SUBABAS = {
   vendas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
   das: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
   obrigacoes: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
-  geral: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários']],
-  prolabore: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários']],
+  geral: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários'], ['esocial', 'eSocial']],
+  prolabore: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários'], ['esocial', 'eSocial']],
+  esocial: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários'], ['esocial', 'eSocial']],
 };
 async function telaEmpresa(id, aba) {
   const el = $('#conteudo');
@@ -479,7 +480,7 @@ async function telaEmpresa(id, aba) {
     </nav>
     ${SUBABAS[aba] ? `<nav class="seg" aria-label="Escolha">${SUBABAS[aba].map(([a, t]) => `<a href="#/empresa/${id}/${a}" class="${a === aba ? 'ativo' : ''}">${t}</a>`).join('')}</nav>` : ''}
     <section id="abaCorpo"></section>`;
-  ({ geral: abaGeral, notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, prolabore: abaProlabore, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
+  ({ geral: abaGeral, notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, prolabore: abaProlabore, esocial: abaEsocial, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
 }
 
 // Visão geral: o mês da empresa, as últimas notas e os próximos prazos

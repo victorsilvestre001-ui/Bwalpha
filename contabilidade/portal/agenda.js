@@ -101,4 +101,4 @@ const vencimentoDas = (comp) => iso(ajusta(dataUTC(Number(comp.slice(0, 4)), Num
 // DARF da DCTFWeb (INSS e IRRF da folha): dia 20 do mês seguinte, antecipa para o dia útil anterior
 const vencimentoDarf = (comp) => iso(ajusta(dataUTC(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 20), -1));
 
-module.exports = { proximas, hojeSP, doMes, vencimentoDas, vencimentoDarf };
+module.exports = { proximas, hojeSP, doMes, vencimentoDas, vencimentoDarf, quintoUtilDe: (comp) => iso(quintoUtil(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)) - 1)), ultimoUtilDe: (comp) => iso(ultimoUtil(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)) - 1)) };

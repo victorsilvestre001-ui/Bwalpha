@@ -14,6 +14,7 @@ const certificado = require('./certificado');
 const captura = require('./captura');
 const apuracao = require('./apuracao');
 const prolabore = require('./prolabore');
+const esocialFluxo = require('./esocial-fluxo');
 const nacional = require('./nfse-nacional');
 const integra = require('./integra');
 const servicos = require('./servicos');
@@ -1267,6 +1268,49 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     db.atualiza('usuarios', u.id, { prolabore: null });
     res.json({ ok: true });
   });
+  // ---------- eSocial (pró-labore e funcionários) ----------
+  const compValida = (c) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(c || '')) ? String(c) : null);
+  admin.get('/escritorio/empresas/:id/esocial', (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    res.json(esocialFluxo.situacao(u, compValida(req.query.comp)));
+  });
+  admin.put('/escritorio/empresas/:id/esocial', express.json(), (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    const b = req.body || {};
+    const atual = u.esocial || {};
+    const so = (v) => String(v == null ? '' : v).replace(/\D/g, '');
+    const novo = {
+      ambiente: b.ambiente === 'producao' ? 'producao' : 'testes',
+      inicio: compValida(b.inicio) || atual.inicio || null,
+      classTrib: ['01', '02', '03', '04', '99'].includes(b.classTrib) ? b.classTrib : null,
+      fpas: ['507', '515', '566', '574', '582', '590', '604', '612', '620', '639', '647', '655', '680', '736', '744', '779', '787', '795', '825', '833', '868', '876'].includes(String(b.fpas || '')) ? String(b.fpas) : null,
+      sindicato: so(b.sindicato).slice(0, 14),
+      jaCadastrada: !!b.jaCadastrada,
+      automatico: !!b.automatico && b.ambiente === 'producao',
+    };
+    if (novo.sindicato && novo.sindicato.length !== 14) return res.status(400).json({ erro: 'O CNPJ do sindicato tem 14 dígitos.' });
+    const nu = db.atualiza('usuarios', u.id, { esocial: { ...atual, ...novo, atualizadoEm: new Date().toISOString() } });
+    res.json(esocialFluxo.situacao(nu, compValida(b.comp)));
+  });
+  admin.post('/escritorio/empresas/:id/esocial/enviar', express.json(), async (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    const comp = compValida((req.body || {}).comp);
+    try {
+      const r = await esocialFluxo.avanca(u, comp, { reenviar: !!(req.body || {}).reenviar });
+      res.json({ resultado: r, situacao: esocialFluxo.situacao(db.acha('usuarios', (x) => x.id === u.id), comp) });
+    } catch (err) {
+      res.status(502).json({ erro: err.message, situacao: esocialFluxo.situacao(db.acha('usuarios', (x) => x.id === u.id), comp) });
+    }
+  });
+  admin.post('/escritorio/empresas/:id/esocial/limpar-testes', async (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    if (esocialFluxo.config(u).ambiente !== 'testes') return res.status(400).json({ erro: 'A limpeza só existe no ambiente de testes (produção restrita).' });
+    try { await esocialFluxo.limpaTestes(u); res.json({ ok: true, situacao: esocialFluxo.situacao(db.acha('usuarios', (x) => x.id === u.id), null) }); } catch (err) { res.status(502).json({ erro: err.message }); }
+  });
   admin.get('/escritorio/empresas/:id/parcelamentos', async (req, res) => {
     const u = empresaDe(req, res);
     if (!u) return;
@@ -1980,12 +2024,23 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
           res.erros++;
         }
       }
-      if (temFolha(u) && Number(hoje.slice(8, 10)) <= 15) {
+      // eSocial da folha (só em produção e quando ligado): vem antes da DCTFWeb, que puxa os valores do fechamento (S-1299)
+      let esocialOk = true;
+      const es = u.esocial || {};
+      if (es.automatico && es.ambiente === 'producao' && temFolha(u) && Number(hoje.slice(8, 10)) <= 15) {
+        try {
+          const r = await esocialFluxo.avanca(u, comp, { hoje });
+          esocialOk = r.status === 'concluido';
+          if (esocialOk) res.esocial = (res.esocial || 0) + 1;
+          else if (r.status !== 'aguardando') { console.warn('[rotina mensal] esocial', u.id, r.mensagem); res.erros++; }
+        } catch (err) { esocialOk = false; console.warn('[rotina mensal] esocial', u.id, err.message); res.erros++; }
+      }
+      if (esocialOk && temFolha(u) && Number(hoje.slice(8, 10)) <= 15) {
         const r = await dctfwebAutomatica(u, comp, hoje);
         if (r === 'entregue') res.dctfweb++;
       }
     }
-    if (res.das || res.zeradas || res.dctfweb || res.conferir || res.erros) db.insere('rotinasMensais', { em: new Date().toISOString(), dia: hoje, ...res });
+    if (res.das || res.zeradas || res.dctfweb || res.esocial || res.conferir || res.erros) db.insere('rotinasMensais', { em: new Date().toISOString(), dia: hoje, ...res });
     return res;
   }
 

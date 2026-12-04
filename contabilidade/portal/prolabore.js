@@ -91,6 +91,44 @@ const patronalEmpregados = (reg) => (reg.tipo === 'normal' ? CPP + REGRAS.folha.
 const brutoDe = (s, V) => r2(s.salariosMinimos != null && s.salariosMinimos !== '' ? Number(s.salariosMinimos) * V.salarioMinimo : Number(s.valor || 0));
 
 // Valida e normaliza o que o contador mandou
+// ---------- Dados para o eSocial (opcionais para o cálculo) ----------
+const cpfValido = (c) => {
+  const d = so(c);
+  if (d.length !== 11 || new Set(d).size === 1) return false;
+  const dv = (n) => { let t = 0; for (let i = 0; i < n; i++) t += Number(d[i]) * (n + 1 - i); const r = (t * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+};
+const dataOk = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v));
+const CAMPOS_SOCIO = ['cpf', 'nascimento', 'cbo'];
+const CAMPOS_EMPREGADO = ['cpf', 'nascimento', 'sexo', 'racaCor', 'grauInstr', 'admissao', 'cargo', 'cbo', 'horasSemana', 'jornada', 'matricula'];
+// Valida e limpa os dados de eSocial de uma pessoa; devolve { dados, erros }
+function dadosEsocial(x, tipo, nome) {
+  const r = {};
+  const erros = [];
+  const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  if (x.cpf) { r.cpf = so(x.cpf).slice(0, 11); if (!cpfValido(r.cpf)) erros.push(`${nome}: CPF inválido.`); }
+  if (x.nascimento) { if (dataOk(x.nascimento) && x.nascimento > '1890-01-01') r.nascimento = x.nascimento; else erros.push(`${nome}: data de nascimento inválida.`); }
+  if (x.cbo) { r.cbo = so(x.cbo).slice(0, 6); if (r.cbo.length !== 6) erros.push(`${nome}: o CBO tem 6 dígitos.`); }
+  if (tipo === 'empregado') {
+    if (x.sexo) { if (['M', 'F'].includes(x.sexo)) r.sexo = x.sexo; else erros.push(`${nome}: sexo inválido.`); }
+    if (x.racaCor) { const v = Number(x.racaCor); if (v >= 1 && v <= 5) r.racaCor = v; else erros.push(`${nome}: raça/cor inválida.`); }
+    if (x.grauInstr) { const v = String(x.grauInstr).padStart(2, '0'); if (/^(0[1-9]|1[0-2])$/.test(v)) r.grauInstr = v; else erros.push(`${nome}: grau de instrução inválido.`); }
+    if (x.admissao) { if (dataOk(x.admissao)) r.admissao = x.admissao; else erros.push(`${nome}: data de admissão inválida.`); }
+    if (r.admissao && r.nascimento && r.admissao <= r.nascimento) erros.push(`${nome}: admissão antes do nascimento.`);
+    if (x.cargo) r.cargo = t(x.cargo, 100);
+    if (x.horasSemana !== undefined && x.horasSemana !== '' && x.horasSemana !== null) { const h = Number(String(x.horasSemana).replace(',', '.')); if (h > 0 && h <= 44) r.horasSemana = h; else erros.push(`${nome}: horas por semana entre 1 e 44.`); }
+    if (x.jornada) r.jornada = t(x.jornada, 999);
+    if (x.matricula) r.matricula = t(x.matricula, 30);
+  }
+  return { dados: r, erros };
+}
+// O que falta para mandar a pessoa ao eSocial
+function faltaEsocial(x, tipo) {
+  const nomes = { cpf: 'CPF', nascimento: 'data de nascimento', cbo: 'CBO', sexo: 'sexo', racaCor: 'raça/cor', grauInstr: 'grau de instrução', admissao: 'data de admissão', cargo: 'cargo', horasSemana: 'horas por semana', jornada: 'descrição da jornada' };
+  const precisa = tipo === 'socio' ? ['cpf', 'nascimento', 'cbo'] : ['cpf', 'nascimento', 'sexo', 'racaCor', 'grauInstr', 'admissao', 'cargo', 'cbo', 'horasSemana', 'jornada'];
+  return precisa.filter((k) => x[k] == null || x[k] === '').map((k) => nomes[k]);
+}
+
 function normaliza(corpo) {
   const erros = [];
   const socios = (Array.isArray(corpo.socios) ? corpo.socios : []).slice(0, 20).map((s, i) => {
@@ -103,16 +141,22 @@ function normaliza(corpo) {
     if (valor != null && sm == null && !(valor > 0 && valor <= 1e6)) erros.push(`${nome || `Sócio ${i + 1}`}: valor inválido.`);
     const dep = Math.max(0, Math.min(20, Math.floor(Number(s.dependentes) || 0)));
     const cpf = so(s.cpf).slice(0, 11);
-    return { nome, cpf, salariosMinimos: sm != null ? r2(sm) : null, valor: sm != null ? null : r2(valor || 0), dependentes: dep };
+    const es = dadosEsocial({ ...s, cpf }, 'socio', nome || `Sócio ${i + 1}`);
+    erros.push(...es.erros);
+    return { nome, cpf: es.dados.cpf || '', salariosMinimos: sm != null ? r2(sm) : null, valor: sm != null ? null : r2(valor || 0), dependentes: dep, ...(es.dados.nascimento ? { nascimento: es.dados.nascimento } : {}), ...(es.dados.cbo ? { cbo: es.dados.cbo } : {}) };
   });
   const empregados = (Array.isArray(corpo.empregados) ? corpo.empregados : []).slice(0, 200).map((f, i) => {
     const nome = String(f.nome || '').trim().slice(0, 120);
     const salario = Number(String(f.salario ?? '').replace(',', '.'));
     if (!nome) erros.push(`Funcionário ${i + 1}: falta o nome.`);
     if (!(salario > 0 && salario <= 1e6)) erros.push(`${nome || `Funcionário ${i + 1}`}: informe o salário.`);
-    return { nome, salario: r2(salario || 0), dependentes: Math.max(0, Math.min(20, Math.floor(Number(f.dependentes) || 0))) };
+    const es = dadosEsocial(f, 'empregado', nome || `Funcionário ${i + 1}`);
+    erros.push(...es.erros);
+    return { nome, salario: r2(salario || 0), dependentes: Math.max(0, Math.min(20, Math.floor(Number(f.dependentes) || 0))), ...es.dados };
   });
   if (!socios.length && !empregados.length) erros.push('Informe pelo menos um sócio ou funcionário.');
+  const cpfs = [...socios, ...empregados].map((x) => x.cpf).filter(Boolean);
+  if (new Set(cpfs).size !== cpfs.length) erros.push('O mesmo CPF aparece em duas pessoas.');
   const funcionarios = Math.max(0, r2(Number(String(corpo.funcionarios || 0).replace(',', '.')) || 0));
   const inicio = /^\d{4}-\d{2}$/.test(String(corpo.inicio || '')) ? corpo.inicio : null;
   return { erros, config: { socios, empregados, funcionarios, inicio } };
@@ -223,4 +267,4 @@ function calcula(u, config, { rbt12 = 0, receitaMes = 0, anexoServicos = 'III', 
   };
 }
 
-module.exports = { folhaDoMes, VALORES, valoresDe, calculaSocio, calculaEmpregado, inssEmpregado, calcula, normaliza, fatorDaApuracao, sujeitoFatorR, folhaMensal, brutoDe };
+module.exports = { cpfValido, faltaEsocial, CAMPOS_SOCIO, CAMPOS_EMPREGADO, folhaDoMes, VALORES, valoresDe, calculaSocio, calculaEmpregado, inssEmpregado, calcula, normaliza, fatorDaApuracao, sujeitoFatorR, folhaMensal, brutoDe };

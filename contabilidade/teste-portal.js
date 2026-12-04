@@ -1482,6 +1482,133 @@ const notas = require('./portal/notas');
     console.log('ok pró-labore');
   }
 
+  // eSocial: pró-labore e funcionário no ambiente de testes, com o eSocial simulado
+  {
+    const esocialT = require('./portal/esocial');
+    const fluxoT = require('./portal/esocial-fluxo');
+    const certT = require('./portal/certificado');
+    const { pfxTeste } = require('./teste-xml-util');
+    const crypto = require('crypto');
+    const cnpjEs = '45997418000153';
+    const uEs = db.insere('usuarios', {
+      nome: 'ESOCIAL TESTE LTDA', email: 'esocial@ex.com', cnpj: cnpjEs, alertas: [], empresa: { razao: 'ESOCIAL TESTE LTDA', simples: true, cnae: '6201501' },
+      prolabore: {
+        inicio: '2026-01',
+        socios: [{ nome: 'ANA SOCIA', cpf: '52998224725', nascimento: '1980-05-01', cbo: '121010', salariosMinimos: 2, valor: null, dependentes: 0 }],
+        empregados: [{ nome: 'JOAO FUNC', cpf: '11144477735', nascimento: '1995-03-10', sexo: 'M', racaCor: '3', grauInstr: '07', admissao: '2026-10-01', cargo: 'Auxiliar administrativo', cbo: '411005', horasSemana: 44, jornada: 'Seg a sex 8h-17h', salario: 2000, dependentes: 1 }],
+      },
+    });
+    certT.guarda(uEs.id, pfxTeste({ cnpj: cnpjEs }), 'senha123');
+    fluxoT._setEspera(async () => {});
+    const lotesEs = [];
+    let recusaAdmissao = true;
+    let limpeza = false;
+    const verificaAssinatura = (ev) => {
+      const sem = ev.replace(/<Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#">[\s\S]*<\/Signature>/, '');
+      const dig = ev.match(/<DigestValue>([^<]+)<\/DigestValue>/)[1];
+      assert.strictEqual(crypto.createHash('sha256').update(sem, 'utf8').digest('base64'), dig, 'digest do evento');
+      const si = ev.match(/<SignedInfo[\s\S]*<\/SignedInfo>/)[0];
+      const cert = `-----BEGIN CERTIFICATE-----\n${ev.match(/<X509Certificate>([^<]+)</)[1]}\n-----END CERTIFICATE-----`;
+      assert.ok(crypto.createVerify('RSA-SHA256').update(si, 'utf8').verify(cert, ev.match(/<SignatureValue>([^<]+)</)[1], 'base64'), 'assinatura do evento');
+      assert.ok(/<\/Signature><\/eSocial>$/.test(ev), 'assinatura no fim do evento');
+    };
+    const soap = (corpo) => `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><R><Result>${corpo}</Result></R></s:Body></s:Envelope>`;
+    esocialT._setTransporte(async ({ url, headers, body, pfx }) => {
+      assert.ok(url.includes('producaorestrita'), url);
+      assert.ok(pfx && headers.SOAPAction);
+      if (url.includes('enviarloteeventos')) {
+        const grupo = body.match(/grupo="(\d)"/)[1];
+        const eventos = [...body.matchAll(/<evento Id="([^"]+)">([\s\S]*?<\/eSocial>)<\/evento>/g)].map((m) => ({ id: m[1], xml: m[2], tipo: m[2].match(/<(evt\w+) Id=/)[1] }));
+        eventos.forEach((e) => verificaAssinatura(e.xml));
+        assert.ok(body.includes(`<ideTransmissor><tpInsc>1</tpInsc><nrInsc>${cnpjEs}</nrInsc></ideTransmissor>`));
+        assert.ok(body.includes('<ideEmpregador><tpInsc>1</tpInsc><nrInsc>45997418</nrInsc></ideEmpregador>'));
+        const protocolo = `1.2.202612.${lotesEs.length + 1}`;
+        lotesEs.push({ grupo, eventos, protocolo });
+        return { status: 200, texto: soap(`<eSocial xmlns="http://www.esocial.gov.br/schema/lote/eventos/envio/retornoEnvio/v1_1_0"><retornoEnvioLoteEventos><ideEmpregador><tpInsc>1</tpInsc></ideEmpregador><status><cdResposta>201</cdResposta><descResposta>Lote recebido com sucesso.</descResposta></status><dadosRecepcaoLote><protocoloEnvio>${protocolo}</protocoloEnvio></dadosRecepcaoLote></retornoEnvioLoteEventos></eSocial>`) };
+      }
+      const protocolo = body.match(/<protocoloEnvio>([^<]+)</)[1];
+      const lote = lotesEs.find((l) => l.protocolo === protocolo);
+      const evs = lote.eventos.map((e, i) => {
+        const nega = (e.tipo === 'evtAdmissao' && recusaAdmissao) || (limpeza && e.tipo === 'evtInfoEmpregador');
+        const proc = limpeza && e.tipo === 'evtInfoEmpregador'
+          ? '<cdResposta>401</cdResposta><descResposta>Lote processado.</descResposta><ocorrencias><ocorrencia><tipo>3</tipo><codigo>1012</codigo><descricao>Empregador removido com sucesso da base de dados da Producao Restrita do eSocial</descricao></ocorrencia></ocorrencias>'
+          : nega ? '<cdResposta>401</cdResposta><descResposta>Evento com erro.</descResposta><ocorrencias><ocorrencia><tipo>1</tipo><codigo>536</codigo><descricao>CBO inválido para o cargo.</descricao><localizacao>/eSocial/evtAdmissao</localizacao></ocorrencia></ocorrencias>'
+            : '<cdResposta>201</cdResposta><descResposta>Sucesso.</descResposta>';
+        return `<evento Id="${e.id}"><retornoEvento><eSocial><retornoEvento Id="${e.id}"><processamento>${proc}</processamento>${nega ? '' : `<recibo><nrRecibo>1.1.000000000000${protocolo.slice(-2)}${i}</nrRecibo></recibo>`}</retornoEvento></eSocial></retornoEvento></evento>`;
+      }).join('');
+      return { status: 200, texto: soap(`<eSocial><retornoProcessamentoLoteEventos><status><cdResposta>201</cdResposta><descResposta>Lote processado com sucesso.</descResposta></status><retornoEventos>${evs}</retornoEventos></retornoProcessamentoLoteEventos></eSocial>`) };
+    });
+    const base = `/api/admin/portal/escritorio/empresas/${uEs.id}/esocial`;
+    let r = await req('GET', `${base}?comp=2026-11`, null, admin);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.json.config.ambiente, 'testes');
+    assert.strictEqual(r.json.certificado.fonte, 'empresa');
+    assert.ok(r.json.pendencias.some((p) => /sindicato/.test(p)), JSON.stringify(r.json.pendencias));
+    r = await req('POST', `${base}/enviar`, { comp: '2026-11' }, admin);
+    assert.strictEqual(r.json.resultado.status, 'pendente');
+    assert.strictEqual(lotesEs.length, 0);
+    r = await req('PUT', base, { comp: '2026-11', ambiente: 'testes', inicio: '2026-11', sindicato: '12.345.678/0001-95', automatico: true }, admin);
+    assert.deepStrictEqual([r.json.pendencias, r.json.config.automatico, r.json.config.classTrib, r.json.config.fpas], [[], false, '01', '515']);
+    // 1º envio: empregador, tabelas e a admissão (recusada pelo eSocial)
+    r = await req('POST', `${base}/enviar`, { comp: '2026-11' }, admin);
+    assert.ok(r.json.resultado, JSON.stringify(r.json));
+    assert.strictEqual(r.json.resultado.status, 'erro', JSON.stringify(r.json.resultado));
+    assert.strictEqual(r.json.resultado.etapa, 'admissoes');
+    assert.ok(r.json.resultado.erros.some((x) => /536 CBO inválido/.test(x)), JSON.stringify(r.json.resultado.erros));
+    assert.deepStrictEqual(lotesEs.map((l) => [l.grupo, l.eventos.map((e) => e.tipo).join(',')]), [['1', 'evtInfoEmpregador'], ['1', 'evtTabEstab,evtTabRubrica,evtTabRubrica,evtTabRubrica,evtTabRubrica,evtTabLotacao'], ['2', 'evtAdmissao']]);
+    const s1000 = lotesEs[0].eventos[0].xml;
+    assert.ok(s1000.includes('<tpAmb>2</tpAmb>') && s1000.includes('<classTrib>01</classTrib>') && s1000.includes('<iniValid>2026-11</iniValid>'));
+    assert.ok(/Id="ID1459974180000002\d{13}\d{5}"/.test(s1000) && s1000.match(/Id="([^"]+)"/)[1].length === 36);
+    const adm = lotesEs[2].eventos[0].xml;
+    for (const t of ['<cpfTrab>11144477735</cpfTrab>', '<dtAdm>2026-10-01</dtAdm>', '<cadIni>S</cadIni>', '<cnpjSindCategProf>12345678000195</cnpjSindCategProf>', '<vrSalFx>2000.00</vrSalFx>', '<codCateg>101</codCateg>', '<matricula>VJ11144477735</matricula>', '<racaCor>3</racaCor>', '<grauInstr>07</grauInstr>']) assert.ok(adm.includes(t), t);
+    const sit = r.json.situacao.etapas.find((e) => e.etapa === 'admissoes');
+    assert.strictEqual(sit.estado, 'erro');
+    // Sem mudar nada, não reenvia o mesmo lote recusado
+    r = await req('POST', `${base}/enviar`, { comp: '2026-11' }, admin);
+    assert.deepStrictEqual([r.json.resultado.status, lotesEs.length], ['erro', 3]);
+    // Corrigido: admissão aceita, remuneração, pagamento do pró-labore e fechamento
+    recusaAdmissao = false;
+    const plEs = db.acha('usuarios', (x) => x.id === uEs.id).prolabore;
+    db.atualiza('usuarios', uEs.id, { prolabore: { ...plEs, empregados: [{ ...plEs.empregados[0], cbo: '411010' }] } });
+    r = await req('POST', `${base}/enviar`, { comp: '2026-11' }, admin);
+    assert.strictEqual(r.json.resultado.status, 'concluido', JSON.stringify(r.json.resultado));
+    assert.deepStrictEqual(lotesEs.slice(3).map((l) => [l.grupo, l.eventos.map((e) => e.tipo).join(',')]), [['2', 'evtAdmissao'], ['3', 'evtRemun,evtRemun'], ['3', 'evtPgtos'], ['3', 'evtFechaEvPer']]);
+    const remSocio = lotesEs[4].eventos.find((e) => e.xml.includes('52998224725')).xml;
+    for (const t of ['<perApur>2026-11</perApur>', '<codCateg>723</codCateg>', '<nmTrab>ANA SOCIA</nmTrab>', '<codRubr>PROLABORE</codRubr>', '<codCBO>121010</codCBO>', '<ideDmDev>202611PL</ideDmDev>']) assert.ok(remSocio.includes(t), t);
+    const remFunc = lotesEs[4].eventos.find((e) => e.xml.includes('11144477735')).xml;
+    for (const t of ['<codCateg>101</codCateg>', '<matricula>VJ11144477735</matricula>', '<vrRubr>2000.00</vrRubr>', '<grauExp>1</grauExp>']) assert.ok(remFunc.includes(t), t);
+    assert.ok(!remFunc.includes('infoComplem'));
+    const pgNov = lotesEs[5].eventos[0].xml;
+    assert.ok(pgNov.includes('<cpfBenef>52998224725</cpfBenef>') && pgNov.includes('<perRef>2026-11</perRef>') && pgNov.includes('<dtPgto>2026-11-30</dtPgto>'), pgNov);
+    assert.ok(lotesEs[6].eventos[0].xml.includes('<evtRemun>S</evtRemun><evtPgtos>S</evtPgtos>'));
+    r = await req('GET', `${base}?comp=2026-11`, null, admin);
+    assert.ok(r.json.etapas.every((e) => e.estado === 'ok'), JSON.stringify(r.json.etapas));
+    assert.strictEqual(r.json.etapas.find((e) => e.etapa === 'remuneracao').aceitos.length, 2);
+    // Dezembro: o salário de novembro pago no 5º dia útil de dezembro entra no S-1210 de dezembro
+    const rDez = await fluxoT.avanca(db.acha('usuarios', (x) => x.id === uEs.id), '2026-12', { hoje: '2027-01-06' });
+    assert.strictEqual(rDez.status, 'concluido', JSON.stringify(rDez));
+    assert.deepStrictEqual(lotesEs.slice(7).map((l) => l.eventos.map((e) => e.tipo).join(',')), ['evtRemun,evtRemun', 'evtPgtos,evtPgtos', 'evtFechaEvPer']);
+    const pgFunc = lotesEs[8].eventos.find((e) => e.xml.includes('11144477735')).xml;
+    assert.ok(pgFunc.includes('<perApur>2026-12</perApur>') && pgFunc.includes('<perRef>2026-11</perRef>') && pgFunc.includes('<ideDmDev>202611SAL</ideDmDev>') && pgFunc.includes('<dtPgto>2026-12-07</dtPgto>'), pgFunc);
+    // Nada mais a enviar: não manda de novo
+    assert.strictEqual((await fluxoT.avanca(db.acha('usuarios', (x) => x.id === uEs.id), '2026-12', { hoje: '2027-01-06' })).status, 'concluido');
+    assert.strictEqual(lotesEs.length, 10);
+    // Apagar os testes da produção restrita (S-1000 com classTrib 00)
+    limpeza = true;
+    r = await req('POST', `${base}/limpar-testes`, {}, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.ok(lotesEs[10].eventos[0].xml.includes('<classTrib>00</classTrib>'));
+    assert.strictEqual(db.lista('esocial', (x) => x.usuarioId === uEs.id).length, 0);
+    // Produção só com a escolha explícita; o envio automático só vale em produção
+    r = await req('PUT', base, { ambiente: 'producao', inicio: '2026-11', sindicato: '12345678000195', automatico: true }, admin);
+    assert.deepStrictEqual([r.json.config.ambiente, r.json.config.automatico], ['producao', true]);
+    esocialT._setTransporte(null);
+    fluxoT._setEspera(null);
+    certT.apaga(uEs.id);
+    db.remove('usuarios', (x) => x.id === uEs.id);
+    console.log('ok esocial');
+  }
+
   // Login e saída
   await req('POST', '/api/portal/sair');
   assert.strictEqual((await req('GET', '/api/portal/eu')).status, 401);
