@@ -6,7 +6,7 @@
   const pct = (v) => `${((Number(v) || 0) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const nomeMes = (m) => `${MES[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}`;
-  const STATUS = { rascunho: 'Em montagem: envie todos os arquivos e clique em "Enviar para o contador".', em_revisao: 'Enviada. Aguardando a revisão do contador da V&J.', revisada: 'Revisada pelo contador.', em_recuperacao: 'Pedido de recuperação em andamento.', sem_credito: 'Revisada: não encontramos valor a recuperar.' };
+  const STATUS = { rascunho: 'Em montagem: envie todos os arquivos e clique em "Enviar para o contador".', em_revisao: 'Enviada. Aguardando a revisão do contador da Kontta.', revisada: 'Revisada pelo contador.', em_recuperacao: 'Pedido de recuperação em andamento.', sem_credito: 'Revisada: não encontramos valor a recuperar.' };
   const SEP = '\n<!--VJ-SEP-->\n';
   const LOTE_BYTES = 4 * 1024 * 1024;
   let analise = null;

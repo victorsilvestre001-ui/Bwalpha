@@ -1,14 +1,15 @@
 {
   "escritorio": {
-    "nome": "V&J Assessoria Contábil",
+    "nome": "Kontta",
+    "razaoSocial": "V&J Assessoria Contábil",
     "whatsapp": "5511957235874",
     "email": "legalizacao@vmcontabil.com.br",
     "cidade": "Sorocaba/SP",
     "cnpj": "43.403.653/0001-24",
-    "corPrincipal": "#0b2545",
+    "corPrincipal": "#0d3b44",
     "logoUrl": "",
     "descontoPacotePct": 15,
-    "corDestaque": "#c9a227",
+    "corDestaque": "#26c48d",
     "fundacao": "2021",
     "recuperacaoHonorario": "Honorário só se houver recuperação: um percentual combinado sobre o valor recuperado. Se não recuperar, não paga."
   },
@@ -149,7 +150,7 @@
         "Tudo do Essencial",
         "Emissão de nota fiscal de serviço: só CNPJ, descrição e valor (até 30 por mês)",
         "Nota enviada pronta para o seu cliente (PDF e link)",
-        "Acompanhamento da equipe V&J"
+        "Acompanhamento da equipe Kontta"
       ]
     }
   ]

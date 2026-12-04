@@ -24,8 +24,8 @@ const PLANOS = [
   { id: 'mensal_presumido', titulo: 'Lucro Presumido', desc: 'Para empresas que faturam mais' },
 ];
 
-// Monograma V&J: V em branco e J em dourado, com a cauda do J sublinhando o V.
-const LOGO_SVG = `<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><circle class="fundo" cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="19.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".6"/><path d="M12.2 13.2 19.4 30.6 26.6 13.2" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M34.2 13.2v13.6c0 5.1-3.5 8.4-8.5 8.4H14.6" stroke="#c9a227" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Logo Kontta: K em branco com a perna de baixo virando um ✓ verde (empresa em dia).
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function linkZap(texto) {
   const n = config.escritorio.whatsapp || '';
@@ -42,13 +42,12 @@ function aplicaConfig() {
   const raiz = document.documentElement.style;
   if (e.corPrincipal) raiz.setProperty('--marca', e.corPrincipal);
   if (e.corDestaque) raiz.setProperty('--destaque', e.corDestaque);
-  const [marca, ...resto] = (e.nome || '').split(/\s+/);
   $$('[data-logo]').forEach((el) => {
     el.innerHTML = e.logoUrl
       ? `<img src="${esc(e.logoUrl)}" alt="${esc(e.nome)}">`
-      : `${LOGO_SVG}<span class="wm"><b>${esc(marca)}</b><small>${esc(resto.join(' '))}</small></span>`;
+      : `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`;
   });
-  const valores = { nome: e.nome, email: e.email, cidade: e.cidade, cnpj: e.cnpj, fone: fone(e.whatsapp), desde: e.fundacao };
+  const valores = { nome: e.nome, razao: e.razaoSocial, email: e.email, cidade: e.cidade, cnpj: e.cnpj, fone: fone(e.whatsapp), desde: e.fundacao };
   $$('[data-e]').forEach((el) => { el.textContent = valores[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Vim pelo site e gostaria de falar com a contabilidade.'); });
   $$('[data-link="email"]').forEach((a) => { a.href = `mailto:${e.email || ''}`; });

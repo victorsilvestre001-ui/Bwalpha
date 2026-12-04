@@ -21,7 +21,7 @@ async function enviaEmail({ para, assunto, html, responderPara, anexos }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: process.env.EMAIL_FROM || 'V&J Assessoria Contábil <contato@vmcontabil.com.br>', to: Array.isArray(para) ? para : [para], subject: assunto, html, text: textoDeHtml(html), reply_to: responderPara,
+      from: process.env.EMAIL_FROM || 'Kontta Contabilidade <contato@vmcontabil.com.br>', to: Array.isArray(para) ? para : [para], subject: assunto, html, text: textoDeHtml(html), reply_to: responderPara,
       ...(anexos && anexos.length ? { attachments: anexos.map((a) => ({ filename: a.nome, content: Buffer.from(a.conteudo).toString('base64') })) } : {}),
     }),
     signal: AbortSignal.timeout(20000),

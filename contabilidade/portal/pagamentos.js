@@ -42,7 +42,7 @@ async function linkAssinatura(u, plano) {
     const hoje = new Date().toISOString().slice(0, 10);
     const a = await asaas('/subscriptions', {
       method: 'POST',
-      body: { customer, billingType: 'UNDEFINED', value: plano.valor, nextDueDate: hoje, cycle: 'MONTHLY', description: `Área do Cliente V&J – plano ${plano.nome}`, externalReference: `portal:${u.id}:${plano.id}` },
+      body: { customer, billingType: 'UNDEFINED', value: plano.valor, nextDueDate: hoje, cycle: 'MONTHLY', description: `Área do Cliente Kontta – plano ${plano.nome}`, externalReference: `portal:${u.id}:${plano.id}` },
     });
     assinaturaId = a.id;
     db.atualiza('usuarios', u.id, { asaasAssinaturaId: assinaturaId, planoId: plano.id });

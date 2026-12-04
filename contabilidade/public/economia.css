@@ -14,7 +14,7 @@
 .selo-seg.consolidado { background: var(--ok-bg); color: var(--ok); }
 .selo-seg.boa { background: var(--rotina-bg); color: var(--rotina); }
 .chance { font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; }
-.chance.alta { background: var(--destaque); color: #1b1606; }
+.chance.alta { background: var(--destaque); color: #05261c; }
 .chance.media { background: var(--atencao-bg); color: var(--atencao); }
 .achado { border: 2px solid var(--borda); border-radius: 16px; padding: 20px; margin-top: 14px; }
 .achado.alta { border-color: var(--destaque); background: var(--destaque-claro); }

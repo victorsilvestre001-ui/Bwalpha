@@ -6,7 +6,7 @@ const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency',
 const data = (d) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 const icone = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
 const docFmt = (d) => { const c = String(d || ''); return c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : c.length === 11 ? c.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : c; };
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><circle class="fundo" cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="19.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".6"/><path d="M12.2 13.2 19.4 30.6 26.6 13.2" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M34.2 13.2v13.6c0 5.1-3.5 8.4-8.5 8.4H14.6" stroke="#c9a227" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let escritorio = {};
 let eu = null; // { usuario, plano, focusAtivo, ia }
@@ -23,8 +23,7 @@ function tela(id) { ['telaEntrada', 'telaPlanos', 'telaApp'].forEach((t) => { $(
 
 fetch('/api/config').then((r) => r.json()).then((c) => {
   escritorio = c.escritorio || {};
-  const [marca, ...resto] = (escritorio.nome || '').split(/\s+/);
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>${esc(marca)}</b><small>${esc(resto.join(' '))}</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
 }).catch(() => {});
 
 // ---------- Entrada ----------
@@ -292,7 +291,7 @@ async function abaNotas(mensagem) {
       if (motivo === null) return;
       try {
         const r = await api(`/notas/${x.id}/cancelar`, { method: 'POST', body: { justificativa: motivo } });
-        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe V&amp;J.`, tipo: 'ok' });
+        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe Kontta.`, tipo: 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); }
     }));
     if (mensagem) msgNota(mensagem.texto, mensagem.tipo);
@@ -407,10 +406,10 @@ async function geraRascunho(ev) {
         const r = await api(`/notas/${nota.id}/emitir`, { method: 'POST' });
         const st = r.nota.status;
         const texto = {
-          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe V&amp;J emite a nota e o PDF aparece aqui em "Minhas notas".`,
+          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe Kontta emite a nota e o PDF aparece aqui em "Minhas notas".`,
           processando: `${icone('check')} <b>Nota enviada para a prefeitura.</b> Em instantes ela aparece como emitida, com o PDF.`,
           emitida: `${icone('check')} <b>Nota emitida!</b> O PDF está em "Minhas notas".`,
-          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a V&amp;J no WhatsApp.`,
+          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a Kontta no WhatsApp.`,
         }[st] || 'Pedido enviado.';
         abaNotas({ texto, tipo: st === 'erro' ? 'erro' : 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); $('#confirmaNota').disabled = false; }
@@ -701,7 +700,7 @@ async function cardCertificado() {
     <form id="formCert" class="grade-form">
       <label class="campo"><span>Arquivo do certificado</span><input type="file" id="certArq" accept=".pfx,.p12" required></label>
       <label class="campo"><span>Senha do certificado</span><input type="password" id="certSenha" required autocomplete="off"></label>
-      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.nome || 'V&J')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
+      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.razaoSocial || escritorio.nome || 'Kontta')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
       <div class="cheio"><button class="btn azul">Conectar certificado</button> <span id="certMsg"></span></div>
     </form>
     <p class="sub" style="font-size:.85rem">Vem automático: notas de compra dos últimos 90 dias e todas as novas, e notas de serviço do padrão nacional. Notas de venda antigas e de loja (NFC-e) continuam pelo envio do arquivo .zip.</p>`;

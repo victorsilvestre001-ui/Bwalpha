@@ -15,7 +15,7 @@ body.area { background: var(--bg); }
 .entrada-form { padding: 30px; box-shadow: var(--sombra); }
 .abas-entrada { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 18px; }
 .abas-entrada button { background: none; padding: 10px; border-radius: 9px; font-weight: 700; color: var(--suave); }
-.abas-entrada button.ativa { background: var(--card); color: var(--marca); box-shadow: 0 2px 8px rgba(11,37,69,.08); }
+.abas-entrada button.ativa { background: var(--card); color: var(--marca); box-shadow: 0 2px 8px rgba(13, 59, 68,.08); }
 .entrada-form .campo, .conteudo .campo { margin-bottom: 14px; }
 .campo > span { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
 .erro-form { color: var(--urgente); background: var(--urgente-bg); border-radius: 10px; padding: 10px 14px; margin: 12px 0 0; }
@@ -30,7 +30,7 @@ body.area { background: var(--bg); }
 .lateral { background: var(--marca); padding: 22px 14px; display: flex; flex-direction: column; gap: 6px; }
 .lateral button, .lateral a { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-radius: 12px; background: none; color: rgba(255,255,255,.75); font-weight: 600; text-align: left; text-decoration: none; font-size: .95rem; }
 .lateral button:hover, .lateral a:hover { background: rgba(255,255,255,.08); color: #fff; }
-.lateral button.ativa { background: var(--destaque); color: #1b1606; }
+.lateral button.ativa { background: var(--destaque); color: #05261c; }
 .conteudo { padding: 30px; max-width: 1100px; width: 100%; }
 .conteudo h1 { color: var(--marca); font-size: 1.7rem; margin: 0 0 4px; }
 .conteudo .sub { color: var(--suave); margin: 0 0 20px; }
@@ -130,7 +130,7 @@ iframe.ferramenta { width: 100%; min-height: 900px; border: 0; border-radius: 16
 .vr-busca input { width: 100%; margin: 0; }
 .vr-lista { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: 2px; background: var(--card, #fff); border: 1px solid var(--borda, #d9dee7); border-radius: 10px; box-shadow: 0 10px 28px rgba(15, 30, 60, .16); max-height: 300px; overflow: auto; }
 .vr-lista button { display: block; width: 100%; text-align: left; padding: 8px 12px; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; border-bottom: 1px solid var(--borda, #eef0f4); }
-.vr-lista button:hover, .vr-lista button.sel { background: rgba(201, 162, 39, .12); }
+.vr-lista button:hover, .vr-lista button.sel { background: rgba(38, 196, 141, .12); }
 .vr-lista b { display: block; font-size: .9rem; font-weight: 600; }
 .vr-lista small { display: block; font-size: .76rem; opacity: .7; }
 .vr-info { display: block; font-size: .74rem; opacity: .75; margin-top: 3px; line-height: 1.35; }

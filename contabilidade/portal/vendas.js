@@ -199,9 +199,9 @@ function paginaImpressao(html, url, { largura = 80, nonce = '' } = {}) {
 html, body { background: #fff; }
 body { width: ${mm - 4}mm; margin: 0 auto !important; }
 img, table { max-width: 100% !important; }
-.vj-barra { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #0b2545; font: 14px system-ui, sans-serif; }
+.vj-barra { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #0d3b44; font: 14px system-ui, sans-serif; }
 .vj-barra button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 0; cursor: pointer; }
-.vj-barra .vj-imp { background: #c9a227; color: #0b2545; font-weight: 700; }
+.vj-barra .vj-imp { background: #26c48d; color: #0d3b44; font-weight: 700; }
 @media print { .vj-barra { display: none !important; } }
 </style>`;
   const barra = `<div class="vj-barra"><button class="vj-imp" id="vjImp">Imprimir de novo</button><button id="vjFecha">Fechar</button></div>

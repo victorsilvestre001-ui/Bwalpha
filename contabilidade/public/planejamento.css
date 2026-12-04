@@ -5,7 +5,7 @@
 .passos-barra { list-style: none; padding: 0; margin: 30px auto 0; display: flex; justify-content: center; gap: 8px; counter-reset: p; flex-wrap: wrap; }
 .passos-barra li { counter-increment: p; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 600; font-size: .9rem; opacity: .7; }
 .passos-barra li::before { content: counter(p); width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: .8rem; }
-.passos-barra li.ativo { opacity: 1; background: var(--destaque); color: #1b1606; }
+.passos-barra li.ativo { opacity: 1; background: var(--destaque); color: #05261c; }
 .passos-barra li.ativo::before { background: rgba(0,0,0,.15); }
 .passos-barra li.feito { opacity: 1; }
 .sim { margin-top: -48px; padding-bottom: 80px; position: relative; }
@@ -30,14 +30,14 @@
 .acoes-sim { display: flex; justify-content: space-between; margin-top: 26px; gap: 12px; }
 
 /* Resultado */
-.vencedor { background: linear-gradient(135deg, var(--marca), var(--marca-2)); color: #fff; border-radius: 22px; padding: 32px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center; box-shadow: 0 24px 50px rgba(11,37,69,.25); }
+.vencedor { background: linear-gradient(135deg, var(--marca), var(--marca-2)); color: #fff; border-radius: 22px; padding: 32px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center; box-shadow: 0 24px 50px rgba(13, 59, 68,.25); }
 .vencedor .rotulo { color: var(--destaque); font-weight: 800; letter-spacing: 1.5px; font-size: .8rem; text-transform: uppercase; }
 .vencedor h2 { color: #fff; font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 6px 0 10px; }
 .vencedor p { opacity: .88; margin: 0; }
 .vencedor .numero { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 18px; padding: 20px; text-align: center; }
 .vencedor .numero b { display: block; font-size: 2.1rem; color: var(--destaque); letter-spacing: -1px; }
 .vencedor .numero small { opacity: .8; }
-.vencedor .economia { margin-top: 10px; display: inline-block; background: var(--destaque); color: #1b1606; font-weight: 800; padding: 6px 14px; border-radius: 999px; font-size: .9rem; }
+.vencedor .economia { margin-top: 10px; display: inline-block; background: var(--destaque); color: #05261c; font-weight: 800; padding: 6px 14px; border-radius: 999px; font-size: .9rem; }
 .comparativo .barra-reg { margin-top: 18px; }
 .barra-reg .topo-reg { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .barra-reg .topo-reg b { color: var(--marca); font-size: 1.05rem; }

@@ -8,15 +8,15 @@ const canais = require('./canais');
 const MODELOS = {
   guia: {
     variavel: 'WHATSAPP_TPL_GUIA', nome: 'guia_imposto', cabecalho: 'Documento (PDF)',
-    texto: 'Olá, {{1}}! Segue a guia {{2}} no valor de {{3}}, com vencimento em {{4}}. Qualquer dúvida, é só responder esta mensagem. V&J Assessoria Contábil',
+    texto: 'Olá, {{1}}! Segue a guia {{2}} no valor de {{3}}, com vencimento em {{4}}. Qualquer dúvida, é só responder esta mensagem. Kontta Contabilidade',
   },
   nota: {
     variavel: 'WHATSAPP_TPL_NOTA', nome: 'nota_emitida', cabecalho: 'Documento (PDF)',
-    texto: 'Olá, {{1}}! Sua nota fiscal nº {{2}} para {{3}}, no valor de {{4}}, foi emitida. O PDF segue anexo. V&J Assessoria Contábil',
+    texto: 'Olá, {{1}}! Sua nota fiscal nº {{2}} para {{3}}, no valor de {{4}}, foi emitida. O PDF segue anexo. Kontta Contabilidade',
   },
   lembrete: {
     variavel: 'WHATSAPP_TPL_LEMBRETE', nome: 'lembrete_vencimento', cabecalho: 'Documento (PDF)',
-    texto: 'Olá, {{1}}! Lembrete: a guia {{2}} de {{3}} vence em {{4}}. Se já pagou, desconsidere. V&J Assessoria Contábil',
+    texto: 'Olá, {{1}}! Lembrete: a guia {{2}} de {{3}} vence em {{4}}. Se já pagou, desconsidere. Kontta Contabilidade',
   },
 };
 

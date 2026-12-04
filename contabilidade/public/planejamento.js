@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const { brl, simula, setorPorCnae, SETORES, REGRAS } = Tributos;
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')}%`;
 const icone = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><circle class="fundo" cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="19.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".6"/><path d="M12.2 13.2 19.4 30.6 26.6 13.2" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M34.2 13.2v13.6c0 5.1-3.5 8.4-8.5 8.4H14.6" stroke="#c9a227" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let config = { escritorio: {} };
 let estado = { setor: null, empresa: null, resultado: null };
@@ -15,9 +15,8 @@ const linkZap = (texto) => `https://wa.me/${config.escritorio.whatsapp || ''}${t
 fetch('/api/config').then((r) => r.json()).then((c) => {
   config = c;
   const e = c.escritorio || {};
-  const [marca, ...resto] = (e.nome || '').split(/\s+/);
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>${esc(marca)}</b><small>${esc(resto.join(' '))}</small></span>`; });
-  $$('[data-e]').forEach((el) => { el.textContent = { nome: e.nome, cnpj: e.cnpj }[el.dataset.e] || ''; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
+  $$('[data-e]').forEach((el) => { el.textContent = { nome: e.nome, razao: e.razaoSocial, cnpj: e.cnpj }[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Vim pelo simulador de impostos do site.'); });
 }).catch(() => {});
 $('#ano').textContent = new Date().getFullYear();
@@ -172,7 +171,7 @@ function mostraResultado(r) {
       <h2>O que fazer agora</h2>
       <ol class="proximos">${proximos.map((p) => `<li>${p}</li>`).join('')}</ol>
       <div class="cta-final">
-        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da V&amp;J confere os números reais e faz o planejamento completo.</span></div>
+        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da Kontta confere os números reais e faz o planejamento completo.</span></div>
         <button class="btn" id="queroPlano">Quero o planejamento ${icone('seta')}</button>
       </div>
       <details class="premissas" style="margin-top:18px"><summary>Como calculamos (premissas)</summary>

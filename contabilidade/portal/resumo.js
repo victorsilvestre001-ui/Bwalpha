@@ -69,7 +69,7 @@ function partesWhatsapp(r) {
 
 function html(u, r, site) {
   const nome = String(u.nome || '').split(/\s+/)[0];
-  const sec = (titulo, corpo) => `<h3 style="color:#0b2545;font-size:16px;margin:24px 0 8px">${titulo}</h3>${corpo}`;
+  const sec = (titulo, corpo) => `<h3 style="color:#0d3b44;font-size:16px;margin:24px 0 8px">${titulo}</h3>${corpo}`;
   const lista = (itens) => `<ul style="padding-left:18px;margin:0">${itens.map((i) => `<li style="margin:6px 0">${i}</li>`).join('')}</ul>`;
   const dataExtenso = new Date(`${r.hoje}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', timeZone: 'UTC' });
   let corpo = `<p style="margin:0 0 6px">Bom dia, <b>${esc(nome)}</b>! Aqui está o resumo de <b>${esc(dataExtenso)}</b> da ${esc(u.empresa ? u.empresa.razaoSocial : 'sua empresa')}.</p>`;
@@ -84,9 +84,9 @@ function html(u, r, site) {
   if (r.notas.length) corpo += sec('🧾 Notas emitidas', lista(r.notas.map((n) => `${esc(n.tomador.nome)} · ${brl(n.valor)}${n.numero ? ` · nº ${esc(n.numero)}` : ''}${n.pdf ? ` — <a href="${esc(n.pdf)}">PDF</a>` : ''}`)));
   if (r.alertas.length) corpo += sec('🔔 Alertas da sua empresa', lista(r.alertas.map((a) => esc(a.texto))));
   if (r.dica) corpo += sec('💡 Reforma Tributária: dica do dia', `<p style="margin:0"><b>${esc(r.dica.titulo)}</b> (${esc(r.dica.quando)}): ${esc(r.dica.texto)}</p>`);
-  corpo += `<p style="margin:28px 0 0"><a href="${site}/area" style="background:#0b2545;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir minha Área do Cliente</a></p>`;
+  corpo += `<p style="margin:28px 0 0"><a href="${site}/area" style="background:#0d3b44;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir minha Área do Cliente</a></p>`;
   return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#1b2533;line-height:1.55">
-    <div style="background:#0b2545;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0"><b style="font-size:18px">V&amp;J Assessoria Contábil</b><br><span style="color:#c9a227;font-size:13px">Seu resumo do dia</span></div>
+    <div style="background:#0d3b44;color:#fff;padding:18px 22px;border-radius:12px 12px 0 0"><b style="font-size:18px">kon<span style="color:#2fd39a">tt</span>a</b><br><span style="color:#26c48d;font-size:13px">Seu resumo do dia</span></div>
     <div style="border:1px solid #e3e8ef;border-top:0;padding:22px;border-radius:0 0 12px 12px">${corpo}</div>
     <p style="font-size:12px;color:#5d6b7c;text-align:center">Para parar de receber, desative o resumo diário em Minha conta na Área do Cliente.</p></div>`;
 }

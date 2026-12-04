@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const icone = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
 const SEG = { consolidado: 'Consolidado', boa: 'Boa segurança' };
 const CHANCE = { alta: 'Chance alta', media: 'Vale verificar' };
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><circle class="fundo" cx="24" cy="24" r="23"/><circle cx="24" cy="24" r="19.5" fill="none" stroke="#c9a227" stroke-width="1" opacity=".6"/><path d="M12.2 13.2 19.4 30.6 26.6 13.2" stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M34.2 13.2v13.6c0 5.1-3.5 8.4-8.5 8.4H14.6" stroke="#c9a227" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let escritorio = {};
 let ultimo = null; // { empresa, radar }
@@ -14,9 +14,8 @@ const mascara = (v) => { const c = v.replace(/\D/g, '').slice(0, 14); return c.r
 
 fetch('/api/config').then((r) => r.json()).then((c) => {
   escritorio = c.escritorio || {};
-  const [marca, ...resto] = (escritorio.nome || '').split(/\s+/);
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>${esc(marca)}</b><small>${esc(resto.join(' '))}</small></span>`; });
-  $$('[data-e]').forEach((el) => { el.textContent = { nome: escritorio.nome, cnpj: escritorio.cnpj }[el.dataset.e] || ''; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
+  $$('[data-e]').forEach((el) => { el.textContent = { nome: escritorio.nome, razao: escritorio.razaoSocial, cnpj: escritorio.cnpj }[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Quero saber se minha empresa pode recuperar impostos.'); });
   if (escritorio.recuperacaoHonorario) $('#textoHonorario').textContent = escritorio.recuperacaoHonorario;
 }).catch(() => {});
