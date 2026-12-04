@@ -79,6 +79,7 @@ function doMes(a, m, perfil) {
     add(quintoUtil(a, m), 'Pagamento dos salários', 'Prazo legal: até o 5º dia útil.');
     add(ajusta(dataUTC(a, m, 20), -1), 'FGTS Digital', 'Guia do FGTS da folha do mês anterior.');
     add(ajusta(dataUTC(a, m, 20), -1), 'INSS da folha (DCTFWeb)', perfil.regime === 'normal' ? 'Contribuições previdenciárias da folha.' : 'INSS descontado dos funcionários.');
+    add(ajusta(dataUTC(a, m, 15), -1), 'eSocial da folha', 'Remuneração e pagamento de funcionários e sócios (S-1200 e S-1210).');
   }
   return ev;
 }

@@ -27,7 +27,7 @@ function ultimoUtil(a, m) {
 
 // Obrigações de uma empresa nos meses [de, ate] (AAAA-MM), com status
 function daEmpresa(u, { de, ate, hoje = agenda.hojeSP() }) {
-  const perfil = { regime: regimeDe(u), funcionarios: !!(u.preferencias && u.preferencias.funcionarios), prolabore: !!(u.prolabore && u.prolabore.socios && u.prolabore.socios.length) };
+  const perfil = { regime: regimeDe(u), funcionarios: !!(u.preferencias && u.preferencias.funcionarios) || !!(u.prolabore && u.prolabore.empregados && u.prolabore.empregados.length), prolabore: !!(u.prolabore && u.prolabore.socios && u.prolabore.socios.length) };
   const lista = [];
   let [a, m] = de.split('-').map(Number); m -= 1;
   const [af, mf] = ate.split('-').map(Number);

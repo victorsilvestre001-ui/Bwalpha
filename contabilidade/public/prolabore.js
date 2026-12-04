@@ -18,10 +18,13 @@ async function abaProlabore(d) {
   const adms = daReceita.filter((s) => /administrador/i.test(s.qualificacao || ''));
   let socios = cfg ? cfg.socios.map((s) => ({ ...s }))
     : (adms.length ? adms : daReceita).map((s) => ({ nome: s.nome, salariosMinimos: 1, dependentes: 0 }));
-  if (!socios.length) socios = [{ nome: '', salariosMinimos: 1, dependentes: 0 }];
+  if (!socios.length && !cfg) socios = [{ nome: '', salariosMinimos: 1, dependentes: 0 }];
+  // Funcionários (CLT); o total antigo digitado à mão vira uma linha
+  let empregados = cfg && cfg.empregados ? cfg.empregados.map((f) => ({ ...f })) : [];
+  if (cfg && !empregados.length && cfg.funcionarios > 0) empregados = [{ nome: 'Funcionários (total)', salario: cfg.funcionarios, dependentes: 0 }];
 
   corpo.innerHTML = `
-    ${cfg ? '' : `<p class="msg info">Ainda não há pró-labore cadastrado. Ajuste os sócios e quantos salários mínimos cada um retira; o cálculo aparece na hora. Nada é salvo até você clicar em Salvar.</p>`}
+    ${cfg ? '' : `<p class="msg info">Ainda não há pró-labore nem funcionários cadastrados. Ajuste os sócios (em salários mínimos) e adicione os funcionários; o cálculo aparece na hora. Nada é salvo até você clicar em Salvar.</p>`}
     <section class="card pl-card" aria-labelledby="tPl">
       <div class="card-topo"><h2 id="tPl">Pró-labore dos sócios</h2><small class="suave">Salário mínimo ${V.ano}: ${brl(V.salarioMinimo)}${V.desatualizado ? ` (valores de ${V.ano})` : ''}</small></div>
       <form id="plForm" autocomplete="off">
@@ -34,8 +37,19 @@ async function abaProlabore(d) {
           <tbody id="plLinhas"></tbody>
         </table></div>
         <button type="button" class="btn" id="plMais">${icone('mais')} Adicionar sócio</button>
+      </form>
+    </section>
+    <section class="card pl-card" aria-labelledby="tFunc">
+      <div class="card-topo"><h2 id="tFunc">Funcionários</h2><small class="suave">CLT: INSS, IRRF, FGTS e custo com férias e 13º</small></div>
+      <div class="tabela-rolar"><table class="tabela pl-tabela">
+        <thead><tr><th>Funcionário</th><th>Salário (R$)</th><th>Dependentes</th><th class="num">INSS</th><th class="num">IRRF</th><th class="num">FGTS</th><th class="num">Líquido</th><th class="num">Custo/mês</th><th><span class="sr">Remover</span></th></tr></thead>
+        <tbody id="plFuncs"></tbody>
+      </table></div>
+      <button type="button" class="btn" id="plMaisF">${icone('mais')} Adicionar funcionário</button>
+    </section>
+    <section class="card pl-card">
+      <form autocomplete="off">
         <div class="pl-extras">
-          <label class="campo"><span>Salários dos funcionários por mês (R$) <small>(opcional, entra no Fator R)</small></span><input id="plFunc" inputmode="decimal" placeholder="0,00" value="${cfg && cfg.funcionarios ? smTxt(cfg.funcionarios) : ''}"></label>
           <label class="campo"><span>Pró-labore pago desde <small>(opcional)</small></span><input id="plInicio" type="month" value="${cfg && cfg.inicio ? cfg.inicio : ''}"></label>
           <label class="campo"><span>Faturamento dos últimos 12 meses (RBT12) <small>(vazio = o da apuração)</small></span><input id="plRbt" inputmode="decimal" placeholder="automático"></label>
         </div>
@@ -43,23 +57,34 @@ async function abaProlabore(d) {
     </section>
     <div id="plResultado"></div>
     <div class="pl-acoes">
-      <button type="button" class="btn primario grande" id="plSalvar">${icone('check')} Salvar pró-labore</button>
-      ${cfg ? `<button type="button" class="btn" id="plRemover">Remover pró-labore</button><small class="suave">Salvo por ${esc(cfg.por || 'Escritório')} em ${new Date(cfg.atualizadoEm).toLocaleDateString('pt-BR')}</small>` : ''}
+      <button type="button" class="btn primario grande" id="plSalvar">${icone('check')} Salvar</button>
+      ${cfg ? `<button type="button" class="btn" id="plRemover">Remover tudo</button><small class="suave">Salvo por ${esc(cfg.por || 'Escritório')} em ${new Date(cfg.atualizadoEm).toLocaleDateString('pt-BR')}</small>` : ''}
     </div>`;
 
+  const linhasF = () => {
+    $('#plFuncs').innerHTML = empregados.length ? empregados.map((f, i) => `
+      <tr data-i="${i}">
+        <td><input class="pl-nome" data-k="nome" value="${esc(f.nome)}" placeholder="Nome do funcionário" aria-label="Nome do funcionário"></td>
+        <td><input class="pl-num" data-k="salario" inputmode="decimal" value="${f.salario ? smTxt(f.salario) : ''}" placeholder="0,00" aria-label="Salário"></td>
+        <td><input class="pl-num" data-k="dependentes" inputmode="numeric" value="${f.dependentes || 0}" aria-label="Dependentes para o IR"></td>
+        <td class="num" data-c="inss">—</td><td class="num" data-c="irrf">—</td><td class="num" data-c="fgts">—</td><td class="num" data-c="liquido">—</td><td class="num" data-c="custo">—</td>
+        <td><button type="button" class="btn-icone" data-rem="${i}" aria-label="Remover funcionário">×</button></td>
+      </tr>`).join('') : '<tr><td colspan="9" class="suave">Nenhum funcionário. Clique em Adicionar funcionário.</td></tr>';
+  };
   const linhas = () => {
-    $('#plLinhas').innerHTML = socios.map((s, i) => `
+    linhasF();
+    $('#plLinhas').innerHTML = socios.length ? socios.map((s, i) => `
       <tr data-i="${i}">
         <td><input class="pl-nome" data-k="nome" value="${esc(s.nome)}" placeholder="Nome do sócio" aria-label="Nome do sócio"></td>
         <td><input class="pl-num" data-k="salariosMinimos" inputmode="decimal" value="${s.salariosMinimos != null ? smTxt(s.salariosMinimos) : ''}" placeholder="${s.valor ? 'valor fixo' : '1'}" aria-label="Salários mínimos"></td>
         <td><input class="pl-num" data-k="dependentes" inputmode="numeric" value="${s.dependentes || 0}" aria-label="Dependentes para o IR"></td>
         <td class="num" data-c="bruto">—</td><td class="num" data-c="inss">—</td><td class="num" data-c="irrf">—</td><td class="num" data-c="liquido">—</td>
-        <td>${socios.length > 1 ? `<button type="button" class="btn-icone" data-rem="${i}" aria-label="Remover sócio">×</button>` : ''}</td>
-      </tr>`).join('');
+        <td><button type="button" class="btn-icone" data-rem="${i}" aria-label="Remover sócio">×</button></td>
+      </tr>`).join('') : '<tr><td colspan="8" class="suave">Nenhum sócio com pró-labore.</td></tr>';
   };
   const pedido = () => ({
     socios: socios.map((s) => ({ nome: s.nome, salariosMinimos: s.salariosMinimos, valor: s.salariosMinimos == null ? s.valor : null, dependentes: s.dependentes })),
-    funcionarios: $('#plFunc').value ? numBR($('#plFunc').value) : 0,
+    empregados: empregados.map((f) => ({ nome: f.nome, salario: f.salario, dependentes: f.dependentes })),
     inicio: $('#plInicio').value || null,
     rbt12: $('#plRbt').value ? numBR($('#plRbt').value) : null,
   });
@@ -84,6 +109,12 @@ async function abaProlabore(d) {
       if (!tr) return;
       for (const k of ['bruto', 'inss', 'irrf', 'liquido']) tr.querySelector(`[data-c="${k}"]`).textContent = brl(s[k]);
       tr.querySelector('[data-c="irrf"]').title = s.irDispensado ? 'Abaixo de R$ 10: não é retido' : s.reducao ? `IR da tabela ${brl(s.irTabela)} − redução de 2026 ${brl(s.reducao)}` : '';
+    });
+    (c.empregados || []).forEach((f, i) => {
+      const tr = $(`#plFuncs tr[data-i="${i}"]`);
+      if (!tr) return;
+      for (const k of ['inss', 'irrf', 'fgts', 'liquido', 'custo']) tr.querySelector(`[data-c="${k}"]`).textContent = brl(f[k]);
+      tr.querySelector('[data-c="custo"]').title = `Salário + FGTS${f.patronal ? ' + INSS patronal' : ''} + férias e 13º (${brl(f.provisao)})`;
     });
     const em = c.empresa;
     const fr = c.fatorR;
@@ -110,10 +141,10 @@ async function abaProlabore(d) {
     }
     $('#plResultado').innerHTML = `
       <section class="kpis quatro" aria-label="Resumo do pró-labore">
-        <div class="kpi"><span>Pró-labore total</span><b>${brl(em.proLabore)}</b><small>líquido para os sócios ${brl(em.liquido)}</small></div>
-        <div class="kpi"><span>Guia do INSS (DCTFWeb)</span><b>${brl(em.guiaInss)}</b><small>${em.cpp ? `11% dos sócios + ${brl(em.cpp)} patronal` : '11% descontado dos sócios'}</small></div>
-        <div class="kpi"><span>IRRF</span><b>${brl(em.irrf)}</b><small>retido na fonte</small></div>
-        <div class="kpi"><span>Custo da empresa</span><b>${brl(em.custoMensal)}</b><small>${brl(em.custoAnual)} por ano</small></div>
+        <div class="kpi"><span>Folha do mês</span><b>${brl(em.proLabore + em.salarios)}</b><small>pró-labore ${brl(em.proLabore)}${em.salarios ? ` · salários ${brl(em.salarios)}` : ''}</small></div>
+        <div class="kpi"><span>Guia do INSS (DCTFWeb)</span><b>${brl(em.guiaInss)}</b><small>descontado ${brl(em.inssSocios + em.inssEmpregados)}${em.cpp + em.patronalEmpregados ? ` + patronal ${brl(em.cpp + em.patronalEmpregados)}` : ''}</small></div>
+        <div class="kpi"><span>${em.fgts ? 'FGTS e IRRF' : 'IRRF'}</span><b>${brl(em.fgts + em.irrf)}</b><small>${em.fgts ? `FGTS Digital ${brl(em.fgts)} · IRRF ${brl(em.irrf)}` : 'retido na fonte'}</small></div>
+        <div class="kpi"><span>Custo da empresa</span><b>${brl(em.custoMensal)}</b><small>${em.provisao ? `com férias e 13º (${brl(em.provisao)}) · ` : ''}${brl(em.custoAnual)} por ano</small></div>
       </section>
       ${em.motivoCpp ? `<p class="suave pl-nota">${esc(em.motivoCpp)}</p>` : ''}
       ${blocoFator}
@@ -144,6 +175,23 @@ async function abaProlabore(d) {
     socios.splice(+b.dataset.rem, 1);
     linhas(); recalcula();
   });
+  $('#plFuncs').addEventListener('input', (ev) => {
+    const tr = ev.target.closest('tr');
+    const k = ev.target.dataset.k;
+    if (!tr || !k) return;
+    const f = empregados[+tr.dataset.i];
+    if (k === 'nome') f.nome = ev.target.value;
+    else if (k === 'dependentes') f.dependentes = Math.max(0, Math.floor(numBR(ev.target.value) || 0));
+    else f.salario = numBR(ev.target.value) || 0;
+    recalcula();
+  });
+  $('#plFuncs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-rem]');
+    if (!b) return;
+    empregados.splice(+b.dataset.rem, 1);
+    linhasF(); recalcula();
+  });
+  $('#plMaisF').addEventListener('click', () => { empregados.push({ nome: '', salario: V.salarioMinimo, dependentes: 0 }); linhasF(); recalcula(); $('#plFuncs tr:last-child input').focus(); });
   $('#plMais').addEventListener('click', () => { socios.push({ nome: '', salariosMinimos: 1, dependentes: 0 }); linhas(); recalcula(); });
   $('#plAplica').addEventListener('click', () => {
     const n = numBR($('#plTodos').value);
@@ -151,7 +199,7 @@ async function abaProlabore(d) {
     socios = socios.map((s) => ({ ...s, salariosMinimos: n, valor: null }));
     linhas(); recalcula();
   });
-  ['#plFunc', '#plInicio', '#plRbt'].forEach((s) => $(s).addEventListener('input', recalcula));
+  ['#plInicio', '#plRbt'].forEach((s) => $(s).addEventListener('input', recalcula));
   $('#plSalvar').addEventListener('click', async (ev) => {
     const b = ev.currentTarget;
     b.disabled = true;
@@ -159,13 +207,13 @@ async function abaProlabore(d) {
       const p = pedido();
       delete p.rbt12;
       await api(`/escritorio/empresas/${e.id}/prolabore`, { method: 'PUT', body: p });
-      aviso('Pró-labore salvo. O DAS e os prazos já usam estes valores.');
+      aviso('Folha salva. O DAS e os prazos já usam estes valores.');
       abaProlabore(d);
     } catch (err) { aviso(esc(err.message), 'erro'); b.disabled = false; }
   });
   const rem = $('#plRemover');
   if (rem) rem.addEventListener('click', async () => {
-    const ok = await dialogo({ titulo: 'Remover o pró-labore?', sub: 'O DAS volta a usar o anexo padrão e os prazos do pró-labore somem da agenda.', botoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Remover', classe: 'perigo', valor: true }] });
+    const ok = await dialogo({ titulo: 'Remover pró-labore e funcionários?', sub: 'Apaga o pró-labore e os funcionários desta empresa. O DAS volta a usar o anexo padrão.', botoes: [{ texto: 'Cancelar', valor: false }, { texto: 'Remover', classe: 'perigo', valor: true }] });
     if (!ok) return;
     try { await api(`/escritorio/empresas/${e.id}/prolabore`, { method: 'DELETE' }); aviso('Pró-labore removido.'); abaProlabore(d); } catch (err) { aviso(esc(err.message), 'erro'); }
   });

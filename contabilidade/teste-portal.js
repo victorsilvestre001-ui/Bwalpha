@@ -1248,6 +1248,10 @@ const notas = require('./portal/notas');
     assert.strictEqual(c.inss, 932.31, 'INSS limitado ao teto');
     assert.strictEqual(c.simplificado, false, 'INSS + dependentes vence o simplificado');
     assert.strictEqual(pl.valoresDe(2031).desatualizado, true);
+    // Empregado: INSS progressivo até o teto, FGTS 8%
+    c = pl.calculaEmpregado(2500, 0, V);
+    assert.deepStrictEqual([c.inss, c.irrf, c.fgts, c.liquido], [200.69, 0, 200, 2299.31]);
+    assert.strictEqual(pl.calculaEmpregado(9000, 0, V).inss, 988.09);
     // Empresa de TI no Simples (sujeita ao Fator R), 2 sócios da Receita
     const u0 = db.insere('usuarios', { nome: 'TI TESTE', cnpj: '45723174000110', gerenciado: true, alertas: [], empresa: { razaoSocial: 'TI TESTE LTDA', cnae: '6201501', simples: true, mei: false, abertura: '2020-01-10', socios: [{ nome: 'ANA LIMA', qualificacao: 'Sócio-Administrador' }, { nome: 'BRUNO LIMA', qualificacao: 'Sócio' }] } });
     const bPl = `/api/admin/portal/escritorio/empresas/${u0.id}/prolabore`;
@@ -1282,9 +1286,21 @@ const notas = require('./portal/notas');
     assert.strictEqual(apu.calcula(u, '2026-01', meses).fatorR.folha12, 9726, 'só os meses desde o início do pró-labore');
     // Sem pró-labore, o DAS segue o anexo padrão (III)
     assert.strictEqual(apu.calcula({ ...u, prolabore: null }, '2026-01', meses).partes[0].anexo, 'III');
+    // Funcionário na mesma tela: entra no custo, na guia, no FGTS e no Fator R (com 13º)
+    r = await req('POST', `${bPl}/simular`, { socios: [{ nome: 'ANA LIMA', salariosMinimos: 2 }], empregados: [{ nome: 'JOANA', salario: 2500 }], rbt12: 300000 }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    let em = r.json.calculo.empresa;
+    assert.deepStrictEqual([em.salarios, em.fgts, em.guiaInss, r.json.calculo.empregados[0].custo], [2500, 200, 557.31, 3225]);
+    assert.strictEqual(r.json.calculo.fatorR.minimo.totalMensal, 4075, '7.000 − 2.500 × 1,08 × 13/12');
+    assert.strictEqual((await req('POST', `${bPl}/simular`, { empregados: [{ nome: 'SEM SALARIO' }] }, admin)).status, 400);
+    r = await req('POST', `${bPl}/simular`, { empregados: [{ nome: 'JOANA', salario: 2500 }] }, admin);
+    assert.strictEqual(r.status, 200, 'só funcionários, sem pró-labore');
     // Prazos: eSocial (dia 15) e DCTFWeb (dia 20) entram na agenda da empresa
     r = await req('GET', `/api/admin/portal/escritorio/empresas/${u0.id}/obrigacoes?de=2026-12&ate=2026-12`, null, admin);
     assert.ok(r.json.itens.some((x) => /INSS e IRRF do pró-labore/.test(x.titulo)) && r.json.itens.some((x) => /eSocial do pró-labore/.test(x.titulo)), JSON.stringify(r.json.itens.map((x) => x.titulo)));
+    db.atualiza('usuarios', u0.id, { prolabore: { ...db.acha('usuarios', (x) => x.id === u0.id).prolabore, empregados: [{ nome: 'JOANA', salario: 2500, dependentes: 0 }] } });
+    r = await req('GET', `/api/admin/portal/escritorio/empresas/${u0.id}/obrigacoes?de=2026-12&ate=2026-12`, null, admin);
+    assert.ok(r.json.itens.some((x) => /FGTS Digital/.test(x.titulo)) && r.json.itens.some((x) => /eSocial da folha/.test(x.titulo)), 'com funcionário: FGTS e eSocial');
     assert.strictEqual((await req('DELETE', bPl, null, admin)).status, 200);
     assert.strictEqual(db.acha('usuarios', (x) => x.id === u0.id).prolabore, null);
     // Fora do Simples: 20% de INSS patronal; cadastro já com pró-labore para o sócio administrador
@@ -1321,8 +1337,18 @@ const notas = require('./portal/notas');
     assert.ok(!db.acha('usuarios', (x) => x.id === u0.id).prolabore, 'nada salvo antes do sim');
     roteiro.push(() => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Salvo.' }] }));
     ev = await sse(`/api/admin/portal/escritorio/assistente/${conv.id}/confirmar`, { decisoes: { p2: true } });
-    assert.ok(ev.some((e) => e.acao && e.acao.ok && /Pró-labore salvo/.test(e.acao.texto)), JSON.stringify(ev));
+    const conv2 = conv;
+    assert.ok(ev.some((e) => e.acao && e.acao.ok && /Folha salva/.test(e.acao.texto)), JSON.stringify(ev));
     assert.strictEqual(db.acha('usuarios', (x) => x.id === u0.id).prolabore.socios[0].salariosMinimos, 3);
+    // Funcionário pelo Assistente: mantém os sócios salvos e mostra o custo no cartão
+    roteiro.push(() => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'p3', name: 'definir_prolabore', input: { empresa_id: u0.id, funcionarios: [{ nome: 'JOANA SOUZA', salario: 2200 }] } }] }));
+    ev = await sse('/api/admin/portal/escritorio/assistente/mensagem', { conversa: conv2.id, texto: 'Cadastra a Joana com 2.200' });
+    const card2 = ev.find((e) => e.cartoes).cartoes[0];
+    assert.ok(card2.linhas.some((l) => l[0] === 'JOANA SOUZA' && /FGTS R\$\s?176,00/.test(l[1])), JSON.stringify(card2.linhas));
+    roteiro.push(() => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Feito.' }] }));
+    await sse(`/api/admin/portal/escritorio/assistente/${conv2.id}/confirmar`, { decisoes: { p3: true } });
+    const salvo = db.acha('usuarios', (x) => x.id === u0.id).prolabore;
+    assert.deepStrictEqual([salvo.socios.length, salvo.empregados.map((x) => x.nome)], [1, ['JOANA SOUZA']]);
     assert.strictEqual(roteiro.length, 0);
     chat._setCliente(null);
     db.remove('usuarios', (x) => x.id === u0.id || x.id === idPad);

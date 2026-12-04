@@ -30,7 +30,7 @@ const okId = (s) => /^[0-9a-f-]{36}$/i.test(String(s || ''));
 
 // ---------- Instruções (fixas: ficam em cache) ----------
 const INSTRUCOES = `Você é o assistente do painel do escritório de contabilidade V&J / VIMARI. Quem fala com você é alguém da equipe do escritório (contador ou funcionário), não o cliente final.
-Você faz pedidos do dia a dia usando as ferramentas: emitir nota de serviço (NFS-e), emitir NF-e de venda ou cupom (NFC-e), cancelar NF-e, entregar PGDAS-D sem movimento, gerar guia do DAS, pedir certidões, cadastrar empresa, calcular e salvar o pró-labore dos sócios (INSS, IRRF, custo e Fator R) e consultar a carteira (empresas, clientes, produtos, notas, impostos e prazos).
+Você faz pedidos do dia a dia usando as ferramentas: emitir nota de serviço (NFS-e), emitir NF-e de venda ou cupom (NFC-e), cancelar NF-e, entregar PGDAS-D sem movimento, gerar guia do DAS, pedir certidões, cadastrar empresa, calcular e salvar o pró-labore dos sócios e os funcionários (INSS, IRRF, FGTS, custo e Fator R) e consultar a carteira (empresas, clientes, produtos, notas, impostos e prazos).
 
 Como trabalhar:
 - Português do Brasil, direto e curto. Nada de juridiquês. Use listas curtas quando ajudar.
@@ -41,7 +41,7 @@ Como trabalhar:
 - Na NF-e de venda o frete cobrado do cliente vai no campo frete (não é produto). Pagamento padrão 01 (dinheiro); PIX é 17, boleto 15, cartão de crédito 03, débito 04, transferência 18, sem pagamento 90.
 - As ferramentas que emitem, cancelam, entregam, geram guia, pedem certidão ou cadastram NÃO rodam sozinhas: o painel mostra um cartão para a pessoa conferir e confirmar. Chame a ferramenta com os dados completos assim que tiver tudo; não peça "posso emitir?" em texto antes, o cartão já é a pergunta. Se a pessoa não confirmar, pergunte o que ajustar.
 - Depois de uma ação, diga o resultado em 1 a 3 linhas e passe os links (DANFE, XML, PDF, recibo) como links markdown. Se deu erro, explique o motivo em palavras simples e o que fazer.
-- Pró-labore: quando a pessoa disser quantos salários mínimos os sócios retiram, use calcular_prolabore para mostrar INSS, IRRF, líquido, guia, custo da empresa e o Fator R; para gravar na empresa use definir_prolabore. Ao cadastrar empresa com pró-labore, passe prolabore_salarios_minimos em cadastrar_empresa. Se o Fator R ficar abaixo de 28%, diga quantos salários mínimos por sócio levam ao Anexo III e a economia.
+- Pró-labore: quando a pessoa disser quantos salários mínimos os sócios retiram, use calcular_prolabore para mostrar INSS, IRRF, líquido, guia, custo da empresa e o Fator R; para gravar na empresa use definir_prolabore. Ao cadastrar empresa com pró-labore, passe prolabore_salarios_minimos em cadastrar_empresa. Funcionário CLT também vai em definir_prolabore (campo funcionarios, sempre a lista completa). Se o Fator R ficar abaixo de 28%, diga quantos salários mínimos por sócio levam ao Anexo III e a economia.
 - Para dúvidas de contabilidade, impostos e legislação ligadas às empresas da carteira ou ao trabalho do escritório, responda com o que sabe, curto, e diga quando algo precisa ser conferido no portal oficial.
 - Não mostre senhas, tokens ou chaves.
 
@@ -60,7 +60,7 @@ const SCHEMA_PL = obj({
   empresa_id: EMPRESA,
   salarios_minimos: n('salários mínimos de cada sócio (vale para todos os sócios administradores, ou para os já cadastrados)'),
   socios: { type: 'array', description: 'sócios um a um, quando cada um retira um valor diferente', items: obj({ nome: s('nome do sócio'), salarios_minimos: n('quantos salários mínimos'), valor: n('ou o valor em reais'), dependentes: n('dependentes para o IR, 0 se não souber') }, ['nome']) },
-  funcionarios: n('soma dos salários dos funcionários por mês em reais, opcional (entra no Fator R)'),
+  funcionarios: { type: 'array', description: 'lista COMPLETA de funcionários CLT da empresa (substitui a salva). Para incluir um novo, mande os já cadastrados + o novo; para tirar, mande sem ele. Omita para não mexer.', items: obj({ nome: s('nome do funcionário'), salario: n('salário mensal em reais'), dependentes: n('dependentes para o IR, 0 se não souber') }, ['nome', 'salario']) },
   rbt12: n('faturamento dos últimos 12 meses, opcional; sem ele usa o da apuração'),
 }, ['empresa_id']);
 
@@ -93,8 +93,8 @@ const FERRAMENTAS = [
   { nome: 'gerar_guia_das', acao: true, description: 'Gera a guia do DAS da competência pelo Integra Contador e envia ao cliente (e-mail/WhatsApp quando configurados). Pede confirmação antes.', input_schema: obj({ empresa_id: EMPRESA, competencia: s('AAAA-MM') }, ['empresa_id', 'competencia']) },
   { nome: 'pedir_certidoes', acao: true, description: 'Coloca na fila o pedido das certidões negativas da empresa (federal, estadual, municipal, FGTS e trabalhista). Pede confirmação antes.', input_schema: obj({ empresa_id: EMPRESA }, ['empresa_id']) },
   { nome: 'cadastrar_empresa', acao: true, description: 'Cadastra uma empresa nova na carteira pelo CNPJ (os dados vêm da Receita). Com prolabore_salarios_minimos, já grava o pró-labore dos sócios administradores e devolve o cálculo. Pede confirmação antes.', input_schema: obj({ cnpj: s('CNPJ da empresa'), telefone: s('WhatsApp do cliente, opcional'), prolabore_salarios_minimos: n('pró-labore de cada sócio administrador em salários mínimos, opcional (ex.: 2)') }, ['cnpj']) },
-  { nome: 'calcular_prolabore', acao: false, description: 'Calcula o pró-labore dos sócios sem salvar: INSS (11%), IRRF com a tabela do ano, líquido, guia do INSS, INSS patronal quando houver, custo mensal e anual, e o Fator R do Simples (anexo III ou V, mínimo de salários mínimos para chegar a 28% e a economia). Sem parâmetros além da empresa, mostra o pró-labore já salvo.', input_schema: SCHEMA_PL },
-  { nome: 'definir_prolabore', acao: true, description: 'Salva o pró-labore dos sócios na empresa (o DAS passa a usar o Fator R e a agenda ganha os prazos do INSS/IRRF e eSocial). Pede confirmação antes.', input_schema: SCHEMA_PL },
+  { nome: 'calcular_prolabore', acao: false, description: 'Calcula sem salvar o pró-labore dos sócios e os funcionários CLT: INSS (11% do sócio; progressivo do empregado), IRRF com a tabela do ano, FGTS, líquido, guia do INSS, INSS patronal quando houver, custo mensal com férias e 13º, e o Fator R do Simples (anexo III ou V, mínimo de salários mínimos para chegar a 28% e a economia). Sem parâmetros além da empresa, mostra o que já está salvo (inclui a lista de funcionários).', input_schema: SCHEMA_PL },
+  { nome: 'definir_prolabore', acao: true, description: 'Salva o pró-labore dos sócios e/ou os funcionários CLT da empresa (para cadastrar ou tirar funcionário, chame calcular_prolabore antes para ter a lista atual) (o DAS passa a usar o Fator R e a agenda ganha os prazos do INSS/IRRF e eSocial). Pede confirmação antes.', input_schema: SCHEMA_PL },
 ];
 const PORNOME = Object.fromEntries(FERRAMENTAS.map((f) => [f.nome, f]));
 const TOOLS = FERRAMENTAS.map((f) => ({ name: f.nome, description: f.description, input_schema: f.input_schema, eager_input_streaming: true }));
@@ -117,6 +117,7 @@ function valida(nome, i) {
   if (nome === 'cancelar_nfe' && String(i.justificativa).trim().length < 15) return 'A justificativa precisa de ao menos 15 letras.';
   if (i.salarios_minimos != null && !(Number(i.salarios_minimos) > 0 && Number(i.salarios_minimos) <= 100)) return 'salarios_minimos precisa ser maior que zero.';
   if (i.prolabore_salarios_minimos != null && !(Number(i.prolabore_salarios_minimos) > 0 && Number(i.prolabore_salarios_minimos) <= 100)) return 'prolabore_salarios_minimos precisa ser maior que zero.';
+  if (i.funcionarios != null && (!Array.isArray(i.funcionarios) || i.funcionarios.some((x) => !x || !x.nome || !(Number(x.salario) > 0)))) return 'Cada funcionário precisa de nome e salário.';
   if (i.socios != null && (!Array.isArray(i.socios) || i.socios.some((x) => !x || !x.nome))) return 'Cada sócio precisa do nome.';
   return null;
 }
@@ -150,8 +151,11 @@ async function pedidoProlabore(api, i) {
     const base = info.config ? info.config.socios : (adms.length ? adms : rec).map((x) => ({ nome: x.nome, dependentes: 0 }));
     socios = base.map((x) => ({ ...x, ...(i.salarios_minimos != null ? { salariosMinimos: Number(i.salarios_minimos), valor: null } : {}) }));
   }
-  if (!socios.length) throw new Error('Não achei os sócios desta empresa na Receita: diga o nome de cada sócio.');
-  const corpo = { socios, funcionarios: i.funcionarios != null ? Number(i.funcionarios) : ((info.config && info.config.funcionarios) || 0), inicio: info.config && info.config.inicio };
+  // Sócio sem valor (só veio da Receita) fica de fora quando o pedido é só de funcionários
+  if (i.salarios_minimos == null && !(Array.isArray(i.socios) && i.socios.length) && !info.config) socios = [];
+  const empregados = Array.isArray(i.funcionarios) ? i.funcionarios.map((x) => ({ nome: x.nome, salario: Number(x.salario), dependentes: Number(x.dependentes) || 0 })) : ((info.config && info.config.empregados) || []);
+  if (!socios.length && !empregados.length) throw new Error('Não achei os sócios desta empresa na Receita: diga o nome de cada sócio.');
+  const corpo = { socios, empregados, funcionarios: info.config && !Array.isArray(i.funcionarios) ? (info.config.funcionarios || 0) : 0, inicio: info.config && info.config.inicio };
   const mudou = i.salarios_minimos != null || (Array.isArray(i.socios) && i.socios.length) || i.funcionarios != null || i.rbt12 != null;
   return { info, corpo, mudou };
 }
@@ -161,7 +165,8 @@ function resumoPl(c) {
   return {
     valores_do_ano: { ano: c.ano, salario_minimo: c.valores.salarioMinimo, teto_inss: c.valores.tetoInss },
     socios: c.socios.map((x) => ({ nome: x.nome, salarios_minimos: x.salariosMinimos, dependentes: x.dependentes, bruto: x.bruto, inss: x.inss, irrf: x.irrf, reducao_ir_2026: x.reducao, liquido: x.liquido })),
-    empresa: { pro_labore_total: c.empresa.proLabore, guia_inss_dctfweb: c.empresa.guiaInss, inss_patronal: c.empresa.cpp, irrf_total: c.empresa.irrf, custo_mensal: c.empresa.custoMensal, custo_anual: c.empresa.custoAnual, observacao: c.empresa.motivoCpp },
+    funcionarios: (c.empregados || []).map((x) => ({ nome: x.nome, salario: x.salario, dependentes: x.dependentes, inss: x.inss, irrf: x.irrf, fgts: x.fgts, liquido: x.liquido, custo_mensal_empresa: x.custo })),
+    empresa: { pro_labore_total: c.empresa.proLabore, salarios_total: c.empresa.salarios, fgts_digital: c.empresa.fgts, provisao_ferias_13: c.empresa.provisao, guia_inss_dctfweb: c.empresa.guiaInss, inss_patronal: c.empresa.cpp, irrf_total: c.empresa.irrf, custo_mensal: c.empresa.custoMensal, custo_anual: c.empresa.custoAnual, observacao: c.empresa.motivoCpp },
     fator_r: !fr ? 'empresa fora do Simples' : !fr.sujeito ? 'atividade não depende do Fator R' : fr.fator == null ? 'sem faturamento de 12 meses para calcular' : { fator: pct(fr.fator), anexo: fr.anexo, rbt12: fr.rbt12, folha_12_meses: fr.folha12, das_servicos_anexo_III: fr.dasIII, das_servicos_anexo_V: fr.dasV, minimo_sm_por_socio_para_anexo_III: fr.minimo.salariosMinimosPorSocio, minimo_por_socio: fr.minimo.porSocio, custo_extra_mes: fr.custoExtraMes, economia_mes: fr.economiaMes },
     avisos: c.avisos, prazos: c.vencimento,
   };
@@ -257,7 +262,7 @@ const EXECUTA = {
     const { corpo } = await pedidoProlabore(api, i);
     const r = await api('PUT', `/escritorio/empresas/${i.empresa_id}/prolabore`, corpo);
     const c = r.calculo;
-    return { dados: resumoPl(c), texto: `Pró-labore salvo: ${c.socios.length} sócio(s), ${brl(c.empresa.proLabore)} por mês; guia do INSS ${brl(c.empresa.guiaInss)}`, links: [{ rotulo: 'Abrir o pró-labore', url: `#/empresa/${i.empresa_id}/prolabore` }], ok: true };
+    return { dados: resumoPl(c), texto: `Folha salva: ${c.socios.length} sócio(s) e ${(c.empregados || []).length} funcionário(s); guia do INSS ${brl(c.empresa.guiaInss)}`, links: [{ rotulo: 'Abrir pró-labore e funcionários', url: `#/empresa/${i.empresa_id}/prolabore` }], ok: true };
   },
   async cadastrar_empresa(api, i) {
     const r = await api('POST', '/empresas', { cnpj: so(i.cnpj), telefone: i.telefone || '', ...(i.prolabore_salarios_minimos != null ? { prolabore: { salariosMinimos: Number(i.prolabore_salarios_minimos) } } : {}) });
@@ -326,13 +331,16 @@ async function cartao(nome, i, api) {
     if (i.telefone) linhas.push(['WhatsApp', i.telefone]);
     if (i.prolabore_salarios_minimos != null) linhas.push(['Pró-labore', `${String(i.prolabore_salarios_minimos).replace('.', ',')} salário(s) mínimo(s) para cada sócio administrador`]);
   } else if (nome === 'definir_prolabore') {
-    titulo = 'Salvar pró-labore dos sócios'; botao = 'Salvar pró-labore';
+    titulo = 'Salvar pró-labore e funcionários'; botao = 'Salvar';
     linhas.push(['Empresa', emp]);
     try {
       const { corpo } = await pedidoProlabore(api, i);
       const c = (await api('POST', `/escritorio/empresas/${i.empresa_id}/prolabore/simular`, { ...corpo, rbt12: i.rbt12 })).calculo;
       for (const x of c.socios) linhas.push([x.nome, `${x.salariosMinimos != null ? String(x.salariosMinimos).replace('.', ',') + ' SM = ' : ''}${brl(x.bruto)} · INSS ${brl(x.inss)} · IRRF ${brl(x.irrf)} · líquido ${brl(x.liquido)}`]);
-      linhas.push(['Pró-labore total', `${brl(c.empresa.proLabore)} por mês`], ['Guia do INSS (dia 20)', brl(c.empresa.guiaInss)]);
+      for (const x of c.empregados || []) linhas.push([x.nome, `salário ${brl(x.salario)} · INSS ${brl(x.inss)} · IRRF ${brl(x.irrf)} · FGTS ${brl(x.fgts)} · custo ${brl(x.custo)}`]);
+      if (c.socios.length) linhas.push(['Pró-labore total', `${brl(c.empresa.proLabore)} por mês`]);
+      linhas.push(['Guia do INSS (dia 20)', brl(c.empresa.guiaInss)]);
+      if (c.empresa.fgts) linhas.push(['FGTS Digital (dia 20)', brl(c.empresa.fgts)]);
       if (c.empresa.irrf) linhas.push(['IRRF (dia 20)', brl(c.empresa.irrf)]);
       linhas.push(['Custo da empresa', `${brl(c.empresa.custoMensal)} por mês`]);
       const fr = c.fatorR;

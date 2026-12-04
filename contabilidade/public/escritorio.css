@@ -448,7 +448,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .tabela-rolar { overflow-x: auto; }
 .pl-tabela input { width: 100%; padding: 7px 9px; border: 1px solid var(--borda, #d8dce3); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
 .pl-tabela input.pl-num { width: 84px; }
-.pl-tabela input.pl-nome { min-width: 200px; }
+.pl-tabela input.pl-nome { min-width: 160px; }
 .pl-tabela td { vertical-align: middle; }
 .btn-icone { border: 0; background: transparent; color: var(--erro); font-size: 1.3rem; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
 .btn-icone:hover { background: var(--erro-bg); }

@@ -390,9 +390,9 @@ const GRUPOS_ABA = [
 const SUBABAS = {
   notas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
   vendas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
-  das: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
-  prolabore: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
-  obrigacoes: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
+  das: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
+  prolabore: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
+  obrigacoes: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
 };
 async function telaEmpresa(id, aba) {
   const el = $('#conteudo');
