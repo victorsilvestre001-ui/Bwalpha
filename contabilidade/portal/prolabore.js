@@ -126,6 +126,13 @@ function folhaMensal(config, V, pagaCpp, patronal = 0) {
   return r2(pl * (pagaCpp ? 1 + CPP : 1) + emp * (1 + FGTS + patronal) * (13 / 12) + (config.funcionarios || 0) * (1 + FGTS));
 }
 
+// Folha do mês para o PGDAS-D (remunerações + FGTS + CPP), pelo pró-labore e funcionários cadastrados
+function folhaDoMes(u, comp, anexoServicos) {
+  if (!u.prolabore || (u.prolabore.inicio && u.prolabore.inicio > comp)) return 0;
+  const reg = regimeDe(u, anexoServicos);
+  return folhaMensal(u.prolabore, valoresDe(Number(comp.slice(0, 4))), reg.pagaCpp, patronalEmpregados(reg));
+}
+
 // Fator R de uma competência da apuração (usado no cálculo do DAS)
 function fatorDaApuracao(u, comp, rb, anexoServicos) {
   if (!u.prolabore || !u.empresa || !u.empresa.simples || u.empresa.mei || !sujeitoFatorR(u.empresa.cnae)) return null;
@@ -216,4 +223,4 @@ function calcula(u, config, { rbt12 = 0, receitaMes = 0, anexoServicos = 'III', 
   };
 }
 
-module.exports = { VALORES, valoresDe, calculaSocio, calculaEmpregado, inssEmpregado, calcula, normaliza, fatorDaApuracao, sujeitoFatorR, folhaMensal, brutoDe };
+module.exports = { folhaDoMes, VALORES, valoresDe, calculaSocio, calculaEmpregado, inssEmpregado, calcula, normaliza, fatorDaApuracao, sujeitoFatorR, folhaMensal, brutoDe };

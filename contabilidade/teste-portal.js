@@ -1062,6 +1062,120 @@ const notas = require('./portal/notas');
       canaisT._setTransporteWhats(null);
       integra._setEspera(null);
       console.log('ok whatsapp');
+      // Rotina do dia 05: PGDAS-D com movimento, DAS ao cliente, DCTFWeb e lembretes nos dias 10, 15 e vencimento
+      {
+        const certT = require('./portal/certificado');
+        const capT = require('./portal/captura');
+        const { pfxTeste } = require('./teste-xml-util');
+        const crypto = require('crypto');
+        const forge = require('node-forge');
+        certT.guarda(integra.ID_CERT, pfxTeste({ cnpj: '24961340000147' }), 'senha123');
+        const capOrig = capT.transporte;
+        capT.transporte = async () => ({ status: 204, texto: '' });
+        integra._setEspera(async () => {});
+        process.env.WHATSAPP_TOKEN = 'tok'; process.env.WHATSAPP_PHONE_ID = '123'; process.env.WHATSAPP_TPL_GUIA = 'guia_imposto'; process.env.WHATSAPP_TPL_LEMBRETE = 'lembrete_vencimento';
+        canaisT._setTransporteWhats(async (url, o) => { whatsEnviados.push(JSON.parse(o.body)); return { ok: true, text: async () => '' }; });
+        // Notas de novembro: duas com ISS do município, uma com ISS retido; certificado em dia
+        const base0 = JSON.parse(fs.readFileSync(path.join(dir, 'notas-capturadas', `${idAp}.json`), 'utf8'));
+        const nfN = (n, data, valor, extra) => ({ ...nf(n, data, valor), ...extra });
+        for (const n of [nfN(11, '2026-11-05', 6000, { issRetido: false, municipioIss: '3552205', municipioPrestador: '3552205' }), nfN(12, '2026-11-18', 3000, { issRetido: false, municipioIss: '3552205', municipioPrestador: '3552205' }), nfN(13, '2026-11-25', 1000, { issRetido: true, municipioIss: '3552205', municipioPrestador: '3552205' })]) base0.notas[n.chave] = n;
+        fs.writeFileSync(path.join(dir, 'notas-capturadas', `${idAp}.json`), JSON.stringify(base0));
+        const uAp = db.atualiza('usuarios', idAp, { certificado: { ativo: true, ultimaBusca: '2026-12-05T09:00:00.000Z' }, prolabore: { socios: [{ nome: 'SOCIO TESTE', cpf: '', salariosMinimos: 1, valor: null, dependentes: 0 }], empregados: [], funcionarios: 0, inicio: '2026-07' } });
+        const calcNov = apu.calcula(uAp, '2026-11', apu.receitas(uAp), {});
+        const atv = apu.atividadesPgdas(uAp, calcNov);
+        assert.deepStrictEqual([atv.pendencias, atv.atividades.map((a) => [a.idAtividade, a.valor]).sort(), atv.retido], [[], [[14, 9000], [15, 1000]], 1000], JSON.stringify(atv));
+        // Pendências: venda sem classificação, nota sem informação de ISS, ISS de outro município
+        const pend = apu.atividadesPgdas({ ...uAp, fiscal: {} }, { ...calcNov, receita: 500, partes: [{ tipo: 'mercadorias', anexo: 'I', receita: 200 }, { tipo: 'servicos', anexo: 'III', receita: 300 }], notas: [{ tipo: 'nfe', valor: 200 }, { tipo: 'nfse', valor: 100 }, { tipo: 'nfse', valor: 200, issRetido: false, municipioIss: '1', municipioPrestador: '2' }] });
+        assert.strictEqual(pend.pendencias.length, 3, JSON.stringify(pend));
+        assert.deepStrictEqual(apu.atividadesPgdas({ ...uAp, fiscal: { pgdasMercadorias: 2, pgdasServicos: 'proprio' } }, { ...calcNov, receita: 300, partes: [{ tipo: 'mercadorias', anexo: 'I', receita: 200 }, { tipo: 'servicos', anexo: 'III', receita: 100 }], notas: [{ tipo: 'nfe', valor: 200 }, { tipo: 'nfse', valor: 100 }] }).atividades.map((a) => a.idAtividade), [2, 14]);
+        // Receita simulada
+        const pedidosR = [];
+        let devido = calcNov.valor - 20; // ISS retido diminui o DAS
+        let xmlFalha = false;
+        let assinaturaOk = null;
+        const xmlDctf = '<?xml version="1.0" encoding="utf-8"?><ProcDctf xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.serpro.gov.br/dctf/v1"><tns1:DctfXml xmlns:tns1="http://www.serpro.gov.br/dctf/v1" xsi:type="DctfXml_v3" versao="3.0"><ConteudoDeclaracao id="id_16436"><Ni>00000000000100</Ni><Valor total="151.80"/></ConteudoDeclaracao></tns1:DctfXml></ProcDctf>';
+        integra._setTransporte(async ({ url, body }) => {
+          const srvR = body.pedidoDados.idServico;
+          const dd = body.pedidoDados.dados ? JSON.parse(body.pedidoDados.dados) : {};
+          pedidosR.push({ url, srv: srvR, sis: body.pedidoDados.idSistema, dd });
+          const ok = (dados) => ({ status: 200, json: { status: 200, mensagens: [], dados: JSON.stringify(dados) } });
+          if (srvR === 'CONSDECLARACAO13') return ok({ periodos: [] });
+          if (srvR === 'TRANSDECLARACAO11') return dd.indicadorTransmissao ? ok([{ idDeclaracao: `000000002026${String(dd.pa).slice(4)}001`, dataHoraTransmissao: '20261205090000', declaracao: pdfB64, recibo: pdfB64 }]) : ok([{ valoresDevidos: [{ codigoTributo: 1001, valor: Math.round(devido * 50) / 100 }, { codigoTributo: 1010, valor: Math.round(devido * 50) / 100 }] }]);
+          if (srvR === 'GERARDAS12') return ok([{ pdf: pdfB64, detalhamentoDas: { numeroDocumento: '07202600000000777', dataVencimento: '20261221', valores: { principal: devido, multa: 0, juros: 0, total: devido } } }]);
+          if (srvR === 'CONSXMLDECLARACAO38') return xmlFalha ? { status: 200, json: { status: 400, mensagens: [{ codigo: 'Erro-DCTFWEB', texto: 'Não há declaração em andamento.' }] } } : ok({ XMLStringBase64: Buffer.from(xmlDctf).toString('base64') });
+          if (srvR === 'TRANSDECLARACAO310') {
+            // Confere a assinatura como a Receita: digest da forma canônica de ConteudoDeclaracao + RSA com o certificado do KeyInfo
+            const x = Buffer.from(dd.xmlAssinadoBase64, 'base64').toString('utf8');
+            const semAss = x.replace(/<ds:Signature[\s\S]*<\/ds:Signature>/, '');
+            const dig = crypto.createHash('sha256').update(integra.canonicoDe(semAss, 'ConteudoDeclaracao')).digest('base64');
+            const si = x.match(/<ds:SignedInfo[\s\S]*<\/ds:SignedInfo>/)[0];
+            const cert = forge.pki.certificateFromAsn1(forge.asn1.fromDer(forge.util.decode64(x.match(/<ds:X509Certificate>([^<]+)/)[1])));
+            const pub = forge.pki.publicKeyToPem(cert.publicKey);
+            assinaturaOk = x.includes(`<ds:DigestValue>${dig}</ds:DigestValue>`) && x.includes('URI="#id_16436"') && crypto.createVerify('RSA-SHA256').update(si).verify(pub, x.match(/<ds:SignatureValue>([^<]+)/)[1], 'base64') && semAss === xmlDctf;
+            return ok({ NumeroRecibo: '12345' });
+          }
+          if (srvR === 'GERARGUIA31') return ok({ PDFByteArrayBase64: pdfB64 });
+          return { status: 200, json: { status: 400, mensagens: [{ codigo: 'Erro', texto: `não simulado: ${srvR}` }] } };
+        });
+        const rot = await app.rotinas({ hoje: '2026-12-05' });
+        assert.ok(rot.mensal && rot.mensal.competencia === '2026-11', JSON.stringify(rot));
+        const regNov = db.acha('apuracoes', (x) => x.usuarioId === idAp && x.competencia === '2026-11');
+        assert.strictEqual(regNov.status, 'das_disponivel', JSON.stringify(regNov.auto));
+        assert.strictEqual(regNov.das.valor, devido);
+        assert.ok(regNov.entrega && regNov.entrega.idDeclaracao && regNov.entrega.automatica, 'declaração transmitida e guardada');
+        const minhas = pedidosR.filter((x) => x.dd.pa === 202611 || x.dd.periodoApuracao === '202611');
+        assert.deepStrictEqual(minhas.map((x) => [x.srv, x.dd.indicadorTransmissao]), [['TRANSDECLARACAO11', false], ['TRANSDECLARACAO11', true], ['GERARDAS12', undefined]], 'Receita calcula antes, depois transmite e gera a guia');
+        const decl = minhas[1].dd.declaracao;
+        assert.deepStrictEqual(decl.estabelecimentos[0].atividades.map((a) => [a.idAtividade, a.valorAtividade]).sort(), [[14, 9000], [15, 1000]]);
+        assert.strictEqual(decl.receitaPaCompetenciaInterno, 10000);
+        assert.ok(decl.folhasSalario[0].valor > 1600, 'folha do pró-labore vai para o fator R');
+        // DCTFWeb: XML assinado com o e-CNPJ do escritório, transmitido e DARF ao cliente
+        assert.strictEqual(assinaturaOk, true, 'assinatura da DCTFWeb confere');
+        assert.deepStrictEqual(pedidosR.filter((x) => x.sis === 'DCTFWEB').map((x) => [x.url.split('/').pop(), x.srv, x.dd.categoria]), [['Consultar', 'CONSXMLDECLARACAO38', 40], ['Declarar', 'TRANSDECLARACAO310', 40], ['Emitir', 'GERARGUIA31', 40]]);
+        const dNov = db.acha('dctfweb', (x) => x.usuarioId === idAp && x.competencia === '2026-11');
+        assert.deepStrictEqual([dNov.status, dNov.recibo, dNov.guia.vencimento], ['entregue', '12345', '2026-12-18']);
+        assert.ok(whatsEnviados.some((w) => w.template.name === 'guia_imposto' && JSON.stringify(w).includes('DCTFWeb')), 'DARF ao cliente pelo WhatsApp');
+        // Mesmo dia de novo: não repete nada
+        const nAntes = pedidosR.length;
+        await app.rotinas({ hoje: '2026-12-05' });
+        assert.strictEqual(pedidosR.filter((x, i) => i >= nAntes && (x.dd.pa || x.sis === 'DCTFWEB')).length, 0, 'não transmite duas vezes');
+        // Painel do escritório
+        r = await req('GET', '/api/admin/portal/escritorio/rotina-mensal', null, admin);
+        assert.strictEqual(r.status, 200);
+        const linhaR = r.json.empresas.find((x) => x.id === idAp);
+        assert.deepStrictEqual([linhaR.pgdas, linhaR.dctfweb.status], ['das_disponivel', 'entregue']);
+        // Lembretes: dias 10 e 15 e no vencimento (DAS 21/12, DARF 18/12); dia 11 não
+        const qtd = async (dia) => { const a = whatsEnviados.filter((w) => w.template.name === 'lembrete_vencimento').length; await app.rotinas({ hoje: dia }); return whatsEnviados.filter((w) => w.template.name === 'lembrete_vencimento').length - a; };
+        assert.deepStrictEqual([await qtd('2026-12-10'), await qtd('2026-12-11'), await qtd('2026-12-15'), await qtd('2026-12-18'), await qtd('2026-12-21')], [2, 0, 2, 1, 1]);
+        // Dezembro: a Receita calcula diferente -> fica para conferir, nada transmitido; DCTFWeb espera o eSocial
+        base0.notas[nf(21, '2026-12-03', 4000).chave] = nfN(21, '2026-12-03', 4000, { issRetido: false, municipioIss: '3552205', municipioPrestador: '3552205' });
+        fs.writeFileSync(path.join(dir, 'notas-capturadas', `${idAp}.json`), JSON.stringify(base0));
+        db.atualiza('usuarios', idAp, { certificado: { ativo: true, ultimaBusca: '2027-01-05T09:00:00.000Z' } });
+        devido = 9999;
+        xmlFalha = true;
+        const nDez = pedidosR.length;
+        await app.rotinas({ hoje: '2027-01-05' });
+        const regDez = db.acha('apuracoes', (x) => x.usuarioId === idAp && x.competencia === '2026-12');
+        assert.ok(regDez.status === 'calculada' && regDez.auto.conferir && /Receita calculou/.test(regDez.auto.conferir[0]), JSON.stringify(regDez));
+        assert.ok(!pedidosR.slice(nDez).some((x) => x.dd.indicadorTransmissao === true), 'não transmite quando não bate');
+        const dDez = db.acha('dctfweb', (x) => x.usuarioId === idAp && x.competencia === '2026-12');
+        assert.ok(dDez.status === 'aguardando' && /andamento/.test(dDez.erro), JSON.stringify(dDez));
+        // Ajuste do contador limpa o "para conferir"
+        assert.strictEqual((await req('POST', `/api/admin/portal/apuracoes/${idAp}/2026-12/ajuste`, { rbt12: '120000' }, admin)).status, 200);
+        assert.ok(!db.acha('apuracoes', (x) => x.id === regDez.id).auto, 'volta para a rotina');
+        // Empresa com a rotina desligada fica de fora
+        await req('POST', `/api/admin/portal/assinantes/${idAp}/fiscal`, { codigoMunicipio: '3552205', codigoServico: '010701', automatico: false }, admin);
+        const nOff = pedidosR.length;
+        await app.rotinas({ hoje: '2027-01-06' });
+        assert.ok(!pedidosR.slice(nOff).some((x) => x.dd.pa === 202612), 'rotina desligada não declara');
+        await req('POST', `/api/admin/portal/assinantes/${idAp}/fiscal`, { codigoMunicipio: '3552205', codigoServico: '010701', automatico: true }, admin);
+        capT.transporte = capOrig;
+        canaisT._setTransporteWhats(null);
+        integra._setEspera(null);
+        certT.apaga(integra.ID_CERT);
+        delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_ID; delete process.env.WHATSAPP_TPL_GUIA; delete process.env.WHATSAPP_TPL_LEMBRETE;
+        console.log('ok rotina do dia 05');
+      }
       integra._setTransporte(null);
       delete process.env.INTEGRA_TRIAL;
     }

@@ -476,3 +476,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .folha-nums b { font-size: 1.15rem; }
 .folha-pessoas .num { text-align: right; flex: none; }
 .folha-resumo .lista-simples li a { padding: 10px 4px; }
+
+/* Rotina do dia 05 */
+.rotina-mes { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; margin-bottom: 14px; }
+.rotina-mes b { display: flex; align-items: center; gap: 8px; }
+.rotina-mes small { display: block; color: var(--suave, #667); margin-top: 4px; line-height: 1.45; }
+.rotina-mes .txt-atencao { display: inline; color: var(--atencao, #b26a00); }
+.tabela-rolagem { max-height: 60vh; overflow: auto; }
+.tabela-rolagem .lista-dlg { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 640px) { .rotina-mes { flex-direction: column; align-items: flex-start; } }

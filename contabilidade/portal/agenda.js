@@ -98,4 +98,7 @@ function proximas(perfil, { dias = 10, hoje = hojeSP() } = {}) {
 // Vencimento do DAS de uma competência 'AAAA-MM': dia 20 do mês seguinte, ou o próximo dia útil
 const vencimentoDas = (comp) => iso(ajusta(dataUTC(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 20), 1));
 
-module.exports = { proximas, hojeSP, doMes, vencimentoDas };
+// DARF da DCTFWeb (INSS e IRRF da folha): dia 20 do mês seguinte, antecipa para o dia útil anterior
+const vencimentoDarf = (comp) => iso(ajusta(dataUTC(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 20), -1));
+
+module.exports = { proximas, hojeSP, doMes, vencimentoDas, vencimentoDarf };

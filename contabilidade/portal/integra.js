@@ -195,24 +195,17 @@ async function geraDas(cnpj, competencia, { vencido = false, pagarAte } = {}) {
   };
 }
 
-// Entrega o PGDAS-D de um mês SEM MOVIMENTO (TRANSDECLARACAO11, verbo Declarar).
-// Receita 0, estabelecimento sem atividades e sem comparação de valores (não há imposto).
-// transmitir=false só valida (a Receita confere e devolve sem gravar).
-// Devolve { idDeclaracao, transmitidaEm, mensagens, multa (MAED) e os PDFs }.
-async function entregaSemMovimento(cnpj, competencia, { transmitir = true } = {}) {
+// Transmite (ou só valida) uma declaração do PGDAS-D (TRANSDECLARACAO11, verbo Declarar).
+// transmitir=false: a Receita confere e devolve os valores devidos, sem gravar.
+async function transmitePgdas(cnpj, competencia, declaracao, { transmitir = true } = {}) {
   const pa = Number(competencia.replace('-', ''));
-  const dados = {
-    cnpjCompleto: cnpj, pa, indicadorTransmissao: !!transmitir, indicadorComparacao: false,
-    declaracao: {
-      tipoDeclaracao: 1, receitaPaCompetenciaInterno: 0, receitaPaCompetenciaExterno: 0,
-      estabelecimentos: [{ cnpjCompleto: cnpj }],
-      // A partir de 11/2026 a Receita exige a folha do mês (zero, sem empregados)
-      ...(pa >= 202611 ? { folhasSalario: [{ pa, valor: 0 }] } : {}),
-    },
-  };
+  const dados = { cnpjCompleto: cnpj, pa, indicadorTransmissao: !!transmitir, indicadorComparacao: false, declaracao };
   const { dados: lista, mensagens: msgs } = await chama('Declarar', cnpj, 'TRANSDECLARACAO11', dados);
   const d = Array.isArray(lista) ? lista[0] : lista;
-  if (!transmitir) return { validado: true, mensagens: msgs, valoresDevidos: (d && d.valoresDevidos) || [] };
+  if (!transmitir) {
+    const valoresDevidos = (d && d.valoresDevidos) || [];
+    return { validado: true, mensagens: msgs, valoresDevidos, totalDevido: Math.round(valoresDevidos.reduce((t, v) => t + (Number(v.valor) || 0), 0) * 100) / 100 };
+  }
   if (!d || !d.idDeclaracao) throw new ErroIntegra(`A Receita não confirmou a entrega${msgs ? `: ${msgs}` : '.'}`);
   const pdf = (b) => (b ? Buffer.from(b, 'base64') : null);
   const maed = d.detalhamentoDarfMaed || null;
@@ -221,6 +214,149 @@ async function entregaSemMovimento(cnpj, competencia, { transmitir = true } = {}
     declaracao: pdf(d.declaracao), recibo: pdf(d.recibo), notificacaoMaed: pdf(d.notificacaoMaed), darfMaed: pdf(d.darf),
     multa: maed && maed.valores ? { total: Number(maed.valores.total) || 0, vencimento: isoDe(maed.dataVencimento), numeroDocumento: maed.numeroDocumento || '' } : null,
   };
+}
+
+// Entrega o PGDAS-D de um mês SEM MOVIMENTO: receita 0, estabelecimento sem atividades.
+// Devolve { idDeclaracao, transmitidaEm, mensagens, multa (MAED) e os PDFs }.
+async function entregaSemMovimento(cnpj, competencia, { transmitir = true } = {}) {
+  const pa = Number(competencia.replace('-', ''));
+  return transmitePgdas(cnpj, competencia, {
+    tipoDeclaracao: 1, receitaPaCompetenciaInterno: 0, receitaPaCompetenciaExterno: 0,
+    estabelecimentos: [{ cnpjCompleto: cnpj }],
+    // A partir de 11/2026 a Receita exige a folha do mês (zero, sem empregados)
+    ...(pa >= 202611 ? { folhasSalario: [{ pa, valor: 0 }] } : {}),
+  }, { transmitir });
+}
+
+// Entrega o PGDAS-D COM MOVIMENTO. atividades: [{ idAtividade, valor }] (ver apuracao.atividadesPgdas);
+// folha: folha de salários do mês (fator R). Mercado interno, um estabelecimento (a matriz).
+async function entregaPgdas(cnpj, competencia, { atividades, folha = 0, transmitir = true }) {
+  const pa = Number(competencia.replace('-', ''));
+  const receita = Math.round(atividades.reduce((t, a) => t + a.valor, 0) * 100) / 100;
+  return transmitePgdas(cnpj, competencia, {
+    tipoDeclaracao: 1, receitaPaCompetenciaInterno: receita, receitaPaCompetenciaExterno: 0,
+    ...(pa >= 202611 || folha > 0 ? { folhasSalario: [{ pa, valor: Math.round(folha * 100) / 100 }] } : {}),
+    estabelecimentos: [{
+      cnpjCompleto: cnpj,
+      atividades: atividades.map((a) => ({ idAtividade: a.idAtividade, valorAtividade: a.valor, receitasAtividade: [{ valor: a.valor }] })),
+    }],
+  }, { transmitir });
+}
+
+// ---------- DCTFWeb (INSS e IRRF do pró-labore e da folha) ----------
+// A declaração nasce do eSocial fechado (S-1299). Passos: CONSXMLDECLARACAO38 (XML da declaração em
+// andamento) -> assinar a tag ConteudoDeclaracao com o certificado do autor do pedido -> TRANSDECLARACAO310
+// -> GERARGUIA31 (DARF). Categoria 40 = geral mensal.
+const C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
+const NS_DS = 'http://www.w3.org/2000/09/xmldsig#';
+const escAttr = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/\t/g, '&#x9;').replace(/\n/g, '&#xA;').replace(/\r/g, '&#xD;');
+const desEsc = (v) => v.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
+const atributos = (txt) => { const r = []; const re = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g; let m; while ((m = re.exec(txt))) r.push([m[1], desEsc(m[3] !== undefined ? m[3] : m[4])]); return r; };
+
+// Forma canônica (C14N 1.0, sem comentários) do elemento `tag`, com os namespaces herdados dos ancestrais.
+// Suficiente para o XML que a própria Receita devolve (sem DTD, sem CDATA).
+function canonicoDe(xml, tag) {
+  const ini = xml.search(new RegExp(`<${tag}[\\s>/]`));
+  if (ini < 0) throw new ErroIntegra(`A declaração não tem a tag ${tag}.`);
+  // Namespaces declarados nos ancestrais (pilha de abertura de tags antes do elemento)
+  const herdados = {};
+  const pilha = [];
+  const reTag = /<(\/?)([^\s>/!?]+)([^>]*?)(\/?)>/g;
+  let m;
+  reTag.lastIndex = 0;
+  while ((m = reTag.exec(xml)) && m.index < ini) {
+    if (m[1]) pilha.pop();
+    else if (!m[4]) pilha.push(atributos(m[3]).filter(([n]) => n === 'xmlns' || n.startsWith('xmlns:')));
+  }
+  for (const decl of pilha) for (const [n, v] of decl) herdados[n] = v;
+  // Percorre o elemento e escreve na forma canônica
+  let out = '';
+  let prof = 0;
+  let pos = ini;
+  const re = /<(\/?)([^\s>/!?]+)([^>]*?)(\/?)>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g;
+  re.lastIndex = ini;
+  const ctx = [{ ...herdados, __emitidos: {} }];
+  while ((m = re.exec(xml))) {
+    const texto = xml.slice(pos, m.index);
+    if (prof > 0) out += desEsc(texto).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '&#xD;');
+    pos = re.lastIndex;
+    if (!m[2]) continue; // comentário ou instrução de processamento
+    const nome = m[2];
+    if (m[1]) { out += `</${nome}>`; prof--; ctx.pop(); if (prof === 0) break; continue; }
+    const attrs = atributos(m[3]);
+    const pai = ctx[ctx.length - 1];
+    const escopo = { ...pai };
+    for (const [n, v] of attrs) if (n === 'xmlns' || n.startsWith('xmlns:')) escopo[n] = v;
+    // Na raiz do trecho: todos os namespaces em escopo; abaixo dela, só os que mudaram
+    const ns = Object.keys(escopo).filter((n) => n !== '__emitidos' && (n === 'xmlns' || n.startsWith('xmlns:')))
+      .filter((n) => (prof === 0 ? !(n === 'xmlns' && escopo[n] === '') : pai.__emitidos[n] !== escopo[n] && !(n === 'xmlns' && escopo[n] === '' && pai.__emitidos[n] === undefined)));
+    const emitidos = { ...pai.__emitidos };
+    for (const n of ns) emitidos[n] = escopo[n];
+    ns.sort((a, b) => (a === 'xmlns' ? -1 : b === 'xmlns' ? 1 : a.localeCompare(b)));
+    const nsUri = (pref) => escopo[pref ? `xmlns:${pref}` : 'xmlns'] || '';
+    const comuns = attrs.filter(([n]) => n !== 'xmlns' && !n.startsWith('xmlns:'))
+      .map(([n, v]) => ({ n, v, uri: n.includes(':') ? nsUri(n.split(':')[0]) : '', local: n.includes(':') ? n.split(':')[1] : n }))
+      .sort((a, b) => (a.uri === b.uri ? (a.local < b.local ? -1 : a.local > b.local ? 1 : 0) : a.uri < b.uri ? -1 : 1));
+    out += `<${nome}${ns.map((n) => ` ${n}="${escAttr(escopo[n])}"`).join('')}${comuns.map((a) => ` ${a.n}="${escAttr(a.v)}"`).join('')}>`;
+    if (m[4]) { out += `</${nome}>`; if (prof === 0) break; continue; }
+    prof++;
+    ctx.push({ ...escopo, __emitidos: emitidos });
+  }
+  return out;
+}
+
+// Assina a tag ConteudoDeclaracao (XMLDSig envelopada, RSA-SHA256, C14N) e põe a assinatura logo depois dela
+function assinaDctfweb(xml, { chavePem, certB64 }) {
+  const crypto = require('crypto');
+  const abre = xml.match(/<ConteudoDeclaracao\b[^>]*>/);
+  if (!abre) throw new ErroIntegra('A declaração da DCTFWeb não tem a tag ConteudoDeclaracao.');
+  const id = (atributos(abre[0].slice(19, -1)).find(([n]) => /^id$/i.test(n)) || [])[1];
+  const digest = crypto.createHash('sha256').update(canonicoDe(xml, 'ConteudoDeclaracao'), 'utf8').digest('base64');
+  const signedInfo = `<ds:SignedInfo xmlns:ds="${NS_DS}"><ds:CanonicalizationMethod Algorithm="${C14N}"></ds:CanonicalizationMethod>`
+    + '<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"></ds:SignatureMethod>'
+    + `<ds:Reference URI="${id ? `#${id}` : ''}"><ds:Transforms><ds:Transform Algorithm="${NS_DS}enveloped-signature"></ds:Transform>`
+    + `<ds:Transform Algorithm="${C14N}"></ds:Transform></ds:Transforms>`
+    + '<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"></ds:DigestMethod>'
+    + `<ds:DigestValue>${digest}</ds:DigestValue></ds:Reference></ds:SignedInfo>`;
+  const valor = crypto.createSign('RSA-SHA256').update(signedInfo, 'utf8').sign(chavePem, 'base64');
+  const assinatura = `<ds:Signature xmlns:ds="${NS_DS}">${signedInfo}<ds:SignatureValue>${valor}</ds:SignatureValue>`
+    + `<ds:KeyInfo><ds:X509Data><ds:X509Certificate>${certB64}</ds:X509Certificate></ds:X509Data></ds:KeyInfo></ds:Signature>`;
+  const fimTag = '</ConteudoDeclaracao>';
+  const fim = xml.indexOf(fimTag) + fimTag.length;
+  return xml.slice(0, fim) + assinatura + xml.slice(fim);
+}
+
+// Chave e certificado de quem assina: o autor do pedido (e-CNPJ do escritório ou e-CPF do procurador)
+function chaveDe(idCert) {
+  const c = certificado.carrega(idCert);
+  if (!c) throw new ErroIntegra('Certificado do escritório não encontrado para assinar a DCTFWeb.');
+  return require('./nfse-nacional').abreCertificado(c.pfx, c.senha);
+}
+
+// Entrega a DCTFWeb do mês e gera o DARF. Devolve { recibo, pdf (DARF), mensagens }.
+// Sem declaração em andamento (eSocial ainda não fechado) a Receita responde erro: quem chama tenta de novo depois.
+async function entregaDctfweb(cnpj, competencia) {
+  const [anoPA, mesPA] = competencia.split('-');
+  const base = { categoria: 40, anoPA, mesPA };
+  const transmite = async (tp) => {
+    const { dados: x } = await chamaComo(tp, 'Consultar', cnpj, 'CONSXMLDECLARACAO38', base, 'DCTFWEB');
+    const b64 = x && (x.XMLStringBase64 || x.xmlStringBase64);
+    if (!b64) throw new ErroIntegra('A Receita não devolveu a DCTFWeb em andamento (o eSocial do mês já foi fechado?).');
+    const xml = Buffer.from(b64, 'base64').toString('utf8');
+    const assinado = assinaDctfweb(xml, chaveDe(tp ? ID_PROC : ID_CERT));
+    const { dados: t, mensagens: msgs } = await chamaComo(tp, 'Declarar', cnpj, 'TRANSDECLARACAO310', { ...base, xmlAssinadoBase64: Buffer.from(assinado, 'utf8').toString('base64') }, 'DCTFWEB');
+    return { recibo: (t && (t.NumeroRecibo || t.numeroRecibo)) || '', mensagens: msgs };
+  };
+  let r;
+  let tp = null;
+  try { r = await transmite(null); } catch (err) {
+    if (trial() || !/AcessoNegado|procura[cç][aã]o/i.test(err.message) || !certificado.carrega(ID_PROC)) throw err;
+    tp = await tokenProcurador();
+    r = await transmite(tp);
+  }
+  const { dados: g } = await chamaComo(tp, 'Emitir', cnpj, 'GERARGUIA31', base, 'DCTFWEB');
+  const pdf = g && (g.PDFByteArrayBase64 || g.pdfByteArrayBase64);
+  return { ...r, pdf: pdf ? Buffer.from(pdf, 'base64') : null };
 }
 
 // Opção pelo regime de apuração do ano (REGIMEAPURACAO / EFETUAROPCAOREGIME101). Irretratável no ano.
@@ -387,4 +523,4 @@ async function declaracaoDoMes(cnpj, competencia) {
   return { numero: dados.numeroDeclaracao || '', ...lido };
 }
 
-module.exports = { ID_PROC, tokenProcurador, situacao, geraDas, entregaSemMovimento, opcaoRegime, entregaDefis, situacaoFiscal, resumoSitfis, parcelamentos, dasParcela, _setEspera: (f) => { esperaSitfis = f || espera; }, declaracoesDoAno, declaracaoDoMes, lePdfDeclaracao, ID_CERT, trial, ErroIntegra, _setTransporte: (t) => { transporte = t || requisicao; token = null; } };
+module.exports = { ID_PROC, tokenProcurador, situacao, geraDas, entregaSemMovimento, entregaPgdas, entregaDctfweb, assinaDctfweb, canonicoDe, opcaoRegime, entregaDefis, situacaoFiscal, resumoSitfis, parcelamentos, dasParcela, _setEspera: (f) => { esperaSitfis = f || espera; }, declaracoesDoAno, declaracaoDoMes, lePdfDeclaracao, ID_CERT, trial, ErroIntegra, _setTransporte: (t) => { transporte = t || requisicao; token = null; } };

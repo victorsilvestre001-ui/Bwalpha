@@ -40,7 +40,7 @@ function receitas(u) {
     const tipo = n.tipo === 'nfse' ? 'servicos' : n.tipo === 'cte' ? 'transporte' : 'mercadorias';
     const numero = n.tipo === 'nfse' ? String(n.chave).split('-')[1] : null;
     if (numero) vistos.add(numero);
-    soma(n.mes, tipo, n.valor, { origem: 'certificado', tipo: n.tipo, numero, valor: n.valor, tomador: n.dest });
+    soma(n.mes, tipo, n.valor, { origem: 'certificado', tipo: n.tipo, numero, valor: n.valor, tomador: n.dest, ...(n.issRetido !== undefined ? { issRetido: n.issRetido } : {}), ...(n.municipioIss ? { municipioIss: n.municipioIss, municipioPrestador: n.municipioPrestador } : {}) });
   }
   // Notas de serviço emitidas pelo site e ainda não baixadas pelo certificado
   for (const n of db.lista('notas', (x) => x.usuarioId === u.id && x.status === 'emitida')) {
@@ -145,4 +145,54 @@ function registro(u, comp) {
   return db.acha('apuracoes', (a) => a.usuarioId === u.id && a.competencia === comp) || db.insere('apuracoes', { usuarioId: u.id, competencia: comp, status: 'calculada' });
 }
 
-module.exports = { painel, calcula, receitas, registro, anexosDa };
+// ---------- PGDAS-D automático ----------
+// Monta as atividades do PGDAS-D (idAtividade da Receita) a partir das notas do mês.
+// Só classifica o que dá para afirmar; o resto vai para `pendencias` e o contador confere antes.
+//  Mercadorias: 1 revenda sem ST, 2 revenda com ST/monofásico, 4 industrializada sem ST, 5 com ST
+//    (escolha feita uma vez por empresa: fiscal.pgdasMercadorias).
+//  Serviços: base 10 (sujeito ao fator R), 13 (Anexo III), 16 (Anexo IV);
+//    +0 sem retenção e ISS de outro município, +1 sem retenção e ISS do próprio município, +2 com retenção.
+const ROTULO_ATIV = { 1: 'Revenda sem ST', 2: 'Revenda com ST/monofásico', 4: 'Industrializada sem ST', 5: 'Industrializada com ST', 10: 'Serviços (fator R), ISS de outro município', 11: 'Serviços (fator R), ISS do município', 12: 'Serviços (fator R), ISS retido', 13: 'Serviços Anexo III, ISS de outro município', 14: 'Serviços Anexo III, ISS do município', 15: 'Serviços Anexo III, ISS retido', 16: 'Serviços Anexo IV, ISS de outro município', 17: 'Serviços Anexo IV, ISS do município', 18: 'Serviços Anexo IV, ISS retido' };
+function atividadesPgdas(u, calc) {
+  const f = u.fiscal || {};
+  const pendencias = [];
+  const grupos = {};
+  const add = (id, v) => { grupos[id] = r2((grupos[id] || 0) + v); };
+  const das = (tipo) => (calc.notas || []).filter((n) => (tipo === 'servicos' ? n.tipo === 'nfse' : tipo === 'transporte' ? n.tipo === 'cte' : n.tipo !== 'nfse' && n.tipo !== 'cte'));
+  let retido = 0;
+  for (const p of calc.partes) {
+    if (p.tipo === 'transporte') { pendencias.push('Fretes (CT-e): confira se a receita é de ICMS ou de ISS.'); continue; }
+    if (p.tipo === 'mercadorias') {
+      const id = Number(f.pgdasMercadorias);
+      if (![1, 2, 4, 5].includes(id)) { pendencias.push('Vendas de mercadorias: escolha uma vez como declarar (com ou sem ST) em Configurar › Rotina do dia 05.'); continue; }
+      if ((id <= 2 ? 'I' : 'II') !== p.anexo) { pendencias.push(`Vendas no Anexo ${p.anexo}, mas a classificação escolhida é "${ROTULO_ATIV[id]}".`); continue; }
+      add(id, p.receita);
+      continue;
+    }
+    const cnae = u.empresa && u.empresa.cnae;
+    const base = prolabore.sujeitoFatorR(cnae) && ['III', 'V'].includes(p.anexo) ? 10 : p.anexo === 'III' ? 13 : p.anexo === 'IV' ? 16 : null;
+    if (!base) { pendencias.push(`Serviços no Anexo ${p.anexo}: confira a atividade.`); continue; }
+    const padrao = f.pgdasServicos === 'proprio';
+    let semInfo = 0;
+    let outro = 0;
+    let somaNotas = 0;
+    for (const n of das('servicos')) {
+      somaNotas += n.valor;
+      if (n.origem === 'site') add(base + 1, n.valor);
+      else if (n.issRetido === true) { add(base + 2, n.valor); retido += n.valor; } else if (n.issRetido === false && n.municipioIss && n.municipioPrestador && n.municipioIss !== n.municipioPrestador) outro += n.valor;
+      else if (n.issRetido === false) add(base + 1, n.valor);
+      else if (padrao) add(base + 1, n.valor);
+      else semInfo += n.valor;
+    }
+    const extra = r2(p.receita - somaNotas);
+    if (extra > 0.009) { if (padrao) add(base + 1, extra); else semInfo += extra; }
+    if (outro) pendencias.push(`Serviços com ISS devido a outro município: R$ ${r2(outro).toFixed(2).replace('.', ',')}.`);
+    if (semInfo) pendencias.push(`Serviços sem a informação de ISS retido nas notas: R$ ${r2(semInfo).toFixed(2).replace('.', ',')}. Se a empresa não costuma ter retenção, marque em Configurar › Rotina do dia 05.`);
+  }
+  const atividades = Object.entries(grupos).filter(([, v]) => v > 0).map(([id, valor]) => ({ idAtividade: Number(id), valor, rotulo: ROTULO_ATIV[id] }));
+  const total = r2(atividades.reduce((t, a) => t + a.valor, 0));
+  if (!pendencias.length && Math.abs(total - calc.receita) > 0.01) pendencias.push('A soma das atividades não bate com a receita do mês.');
+  return { atividades, pendencias, retido: r2(retido) };
+}
+
+module.exports = { painel, calcula, receitas, registro, anexosDa, atividadesPgdas, ROTULO_ATIV };

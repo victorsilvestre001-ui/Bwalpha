@@ -309,6 +309,44 @@ function telaConfig() {
     <div class="grade-config">${cartoes.map(([href, ic, t, s]) => `<a class="card cartao-config" href="${href}">${icone(ic)}<span><b>${t}</b><small>${s}</small></span>${icone('seta')}</a>`).join('')}</div>`;
 }
 
+// ---------- Rotina do dia 05 (PGDAS-D, DAS e DCTFWeb automáticos) ----------
+const situacaoRotina = (x) => {
+  if (!x.automatico) return ['neutro', 'Desligada'];
+  if (x.pgdas === 'das_disponivel') return ['info', x.das ? `DAS enviado · ${brl(x.das.valor)}` : 'DAS enviado'];
+  if (x.pgdas === 'paga') return ['ok', 'DAS pago'];
+  if (x.pgdas === 'entregue') return ['ok', 'Sem movimento, entregue'];
+  if (x.conferir) return ['atencao', 'Para conferir'];
+  if (x.erro) return ['erro', 'Receita recusou'];
+  return ['neutro', 'Aguardando'];
+};
+const situacaoDctf = (d) => (!d ? ['neutro', '—'] : d.status === 'entregue' ? ['info', d.guia && d.guia.valor ? `DARF enviado · ${brl(d.guia.valor)}` : 'DARF enviado'] : d.status === 'paga' ? ['ok', 'Paga'] : d.erro ? ['atencao', 'Aguardando o eSocial'] : ['neutro', 'Aguardando']);
+async function cartaoRotinaMes() {
+  const el = $('#rotinaMes');
+  if (!el) return;
+  let r;
+  try { r = await api('/escritorio/rotina-mensal'); } catch { return; }
+  const emp = r.empresas;
+  if (!emp.length) return;
+  const conta = (f) => emp.filter(f).length;
+  const das = conta((x) => ['das_disponivel', 'paga'].includes(x.pgdas));
+  const zer = conta((x) => x.pgdas === 'entregue');
+  const conf = conta((x) => x.automatico && !['das_disponivel', 'paga', 'entregue'].includes(x.pgdas) && (x.conferir || x.erro));
+  const dctf = conta((x) => x.dctfweb && ['entregue', 'paga'].includes(x.dctfweb.status));
+  const nDctf = conta((x) => x.dctfweb);
+  const dia05 = r.dia05.split('-').reverse().join('/');
+  const antes = new Date().toISOString().slice(0, 10) < r.dia05;
+  el.innerHTML = `<div class="card rotina-mes">
+    <div><b>${icone('raio')} Rotina do dia 05 · ${comp(r.competencia)}</b>
+    <small>${!r.ativo ? 'Liga quando o Integra Contador estiver ativo.' : antes ? `Roda em ${dia05}: entrega o PGDAS-D, emite o DAS e manda aos clientes; DCTFWeb até o dia 15. Lembretes nos dias 10, 15 e no vencimento.` : `${das} DAS enviado(s) · ${zer} sem movimento · DCTFWeb ${dctf}/${nDctf}${conf ? ` · <b class="txt-atencao">${conf} para conferir</b>` : ''}`}</small></div>
+    <button class="btn" id="verRotina">Ver empresas</button></div>`;
+  $('#verRotina').addEventListener('click', () => dialogo({
+    titulo: `Rotina do dia 05 · ${comp(r.competencia)}`,
+    sub: 'PGDAS-D e DAS do mês passado; DCTFWeb das empresas com pró-labore ou funcionários. O que não dá para afirmar fica para conferir: nada é transmitido no escuro.',
+    corpo: `<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Empresa</th><th>PGDAS-D e DAS</th><th>DCTFWeb</th></tr></thead><tbody>${emp.map((x) => { const [c, t] = situacaoRotina(x); const [cd, td] = situacaoDctf(x.dctfweb); return `<tr><td><a href="#/empresa/${x.id}/das">${esc(x.nome)}</a></td><td><span class="chip ${c}">${esc(t)}</span>${x.conferir ? `<ul class="lista-dlg">${x.conferir.map((m) => `<li><small>${esc(m)}</small></li>`).join('')}</ul>` : x.erro ? `<br><small class="suave">${esc(x.erro)}</small>` : ''}</td><td><span class="chip ${cd}">${esc(td)}</span>${x.dctfweb && x.dctfweb.erro ? `<br><small class="suave">${esc(x.dctfweb.erro)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`,
+    botoes: [{ texto: 'Fechar', classe: 'primario', valor: true }],
+  }));
+}
+
 // ---------- Empresas ----------
 let filtroEmp = 'todas';
 async function telaEmpresas() {
@@ -325,6 +363,7 @@ async function telaEmpresas() {
       <div><h1>${EU.gestor ? 'Empresas' : 'Minhas empresas'}</h1><p>${empresas.length} empresa(s) · clique para abrir</p></div>
       <div class="acoes-cab">${EU.gestor ? `<button class="btn grande" id="preencheTodas" title="Município e código do serviço pelo CNAE, nas empresas que ainda não têm">${icone('raio')} Preencher códigos de todas</button>` : ''}<button class="btn primario grande" id="novaEmp">${icone('mais')} Nova empresa</button></div>
     </div>
+    <div id="rotinaMes"></div>
     <div class="ferramentas">
       <div class="busca">${icone('busca')}<input id="buscaEmp" placeholder="Nome ou CNPJ" aria-label="Buscar empresa"></div>
       <div class="filtros">${[['todas', `Todas · ${empresas.length}`], ['atencao', `Precisam de atenção · ${nAtencao}`], ['semcert', `Sem certificado · ${nSemCert}`]].map(([v, t]) => `<button class="filtro ${filtroEmp === v ? 'ativo' : ''}" data-f="${v}" aria-pressed="${filtroEmp === v}">${t}</button>`).join('')}</div>
@@ -347,6 +386,7 @@ async function telaEmpresas() {
   $('#buscaEmp').addEventListener('input', desenha);
   $$('[data-f]').forEach((b) => b.addEventListener('click', () => { filtroEmp = b.dataset.f; $$('[data-f]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); }); desenha(); }));
   $('#novaEmp').addEventListener('click', cadastraEmpresa);
+  cartaoRotinaMes();
   const bPre = $('#preencheTodas');
   if (bPre) bPre.addEventListener('click', async () => {
     bPre.disabled = true;
@@ -1721,6 +1761,17 @@ function abaConfig(d) {
             <label class="campo"><span>Enviar avisos</span><select id="fAvisos"><option value="1">Sim: guias, notas e lembretes</option><option value="0" ${f.avisosWhatsapp === false ? 'selected' : ''}>Não enviar</option></select></label>
           </div>
         </div>
+        ${e.regime === 'Simples Nacional' ? `<div class="reforma-box">
+          <b>Rotina do dia 05 (PGDAS-D, DAS e DCTFWeb)</b>
+          <div class="form-2">
+            <label class="campo"><span>Fazer sozinho todo mês</span><select id="fAuto"><option value="1">Sim: declara, emite e manda ao cliente</option><option value="0" ${f.automatico === false ? 'selected' : ''}>Não: o escritório faz</option></select></label>
+            <label class="campo"><span>Vendas de mercadorias no PGDAS-D</span><select id="fMerc">
+              <option value="">Conferir antes de declarar</option>
+              ${[[1, 'Revenda sem ST'], [2, 'Revenda com ST / monofásico'], [4, 'Fabricação própria sem ST'], [5, 'Fabricação própria com ST']].map(([v, t]) => `<option value="${v}" ${Number(f.pgdasMercadorias) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+            <label class="campo"><span>Notas de serviço sem a informação de ISS retido</span><select id="fServPad"><option value="">Conferir antes de declarar</option><option value="proprio" ${f.pgdasServicos === 'proprio' ? 'selected' : ''}>Sem retenção, ISS no município da empresa</option></select></label>
+          </div>
+          <small class="suave">A Receita calcula o imposto antes: só transmite se bater com a apuração do site. O que não bater fica para conferir.</small>
+        </div>` : ''}
         <div class="reforma-box">
           <b>Reforma tributária (IBS/CBS na nota)</b>
           <div class="form-2">
@@ -1761,7 +1812,7 @@ function abaConfig(d) {
       if (!seguir) return;
     }
     try {
-      await api(`/assinantes/${e.id}/fiscal`, { body: { codigoMunicipio: $('#fMun').value, codigoServico: $('#fServ').value.replace(/\D/g, '').slice(0, 6), serieDps: $('#fSerie').value, proximoDps: $('#fNum').value, aliquotaSN: $('#fAliq') ? $('#fAliq').value : undefined, pTribFed: $('#fFed') ? $('#fFed').value : undefined, pTribMun: $('#fIss') ? $('#fIss').value : undefined, ibscbs: $('#fIbs').value, cIndOp: $('#fIndOp').value, codigoNbs: $('#fNbs').value, cClassTrib: $('#fClass').value, whatsapp: $('#fWhats').value, avisosWhatsapp: $('#fAvisos').value === '1', emissao } });
+      await api(`/assinantes/${e.id}/fiscal`, { body: { codigoMunicipio: $('#fMun').value, codigoServico: $('#fServ').value.replace(/\D/g, '').slice(0, 6), serieDps: $('#fSerie').value, proximoDps: $('#fNum').value, aliquotaSN: $('#fAliq') ? $('#fAliq').value : undefined, pTribFed: $('#fFed') ? $('#fFed').value : undefined, pTribMun: $('#fIss') ? $('#fIss').value : undefined, ibscbs: $('#fIbs').value, cIndOp: $('#fIndOp').value, codigoNbs: $('#fNbs').value, cClassTrib: $('#fClass').value, whatsapp: $('#fWhats').value, avisosWhatsapp: $('#fAvisos').value === '1', emissao, ...($('#fAuto') ? { automatico: $('#fAuto').value === '1', pgdasMercadorias: $('#fMerc').value, pgdasServicos: $('#fServPad').value } : {}) } });
       aviso('Configuração salva.'); telaEmpresa(e.id, 'config');
     } catch (err) { aviso(esc(err.message), 'erro'); }
   });

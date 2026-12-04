@@ -245,4 +245,5 @@ app.get('/o/:token', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/nf/:token', portal.enviaPdfNota);
 app.get('/das/:token', portal.enviaPdfDas);
 
+app.rotinas = portal.rotinas; // testes chamam a rotina diária com uma data fixa
 module.exports = app;

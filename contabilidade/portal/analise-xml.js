@@ -267,7 +267,15 @@ function resumoNota(texto) {
   const emit = raiz(procura(prest, ['CNPJ', 'Cnpj']));
   if (!valor || !/^\d{4}-\d{2}/.test(data)) return null;
   const cancelada = /cancel/i.test(String(procura(x, ['NfseCancelamento', 'cStat']) || '')) || !!sub(x, ['NfseCancelamento']);
-  return { tipo: 'nfse', chave: `S${emit}-${numero}-${data.slice(0, 10)}`, mes: data.slice(0, 7), emit, dest: raiz(procura(toma, ['CNPJ', 'Cnpj'])), saida: !cancelada, valor };
+  // ISS: retido pelo tomador? (Nacional tpRetISSQN 2/3 = retido; ABRASF IssRetido 1 = sim) e onde é devido
+  const ret = procura(x, ['tpRetISSQN', 'IssRetido']);
+  const issRetido = ret === undefined ? undefined : x.CompNfse || x.Nfse || sub(x, ['InfNfse']) ? String(ret) === '1' : ['2', '3'].includes(String(ret));
+  const incid = procura(x, ['cLocIncid', 'MunicipioIncidencia']);
+  const munPrest = procura(prest, ['cMun', 'CodigoMunicipio']) || procura(x, ['cLocEmi']);
+  return {
+    tipo: 'nfse', chave: `S${emit}-${numero}-${data.slice(0, 10)}`, mes: data.slice(0, 7), emit, dest: raiz(procura(toma, ['CNPJ', 'Cnpj'])), saida: !cancelada, valor,
+    ...(issRetido !== undefined ? { issRetido } : {}), ...(incid ? { municipioIss: String(incid) } : {}), ...(munPrest ? { municipioPrestador: String(munPrest) } : {}),
+  };
 }
 
 module.exports = { resumoNota, lerXml, lerZip, novoAcumulador, acumula, relatorio, classifica, MONOFASICOS, ehVenda };

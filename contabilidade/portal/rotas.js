@@ -141,6 +141,14 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
       if (w) f.whatsapp = w; else delete f.whatsapp;
     }
     if (body.avisosWhatsapp !== undefined) f.avisosWhatsapp = body.avisosWhatsapp !== false;
+    // Rotina do dia 05 (PGDAS-D, DAS e DCTFWeb automáticos)
+    if (body.automatico !== undefined) f.automatico = body.automatico !== false;
+    if (body.pgdasMercadorias !== undefined) {
+      const m = String(body.pgdasMercadorias || '');
+      if (m && !['1', '2', '4', '5'].includes(m)) return res.status(400).json({ erro: 'Classificação das vendas no PGDAS-D inválida.' });
+      if (m) f.pgdasMercadorias = Number(m); else delete f.pgdasMercadorias;
+    }
+    if (body.pgdasServicos !== undefined) { if (body.pgdasServicos === 'proprio') f.pgdasServicos = 'proprio'; else delete f.pgdasServicos; }
     // Reforma tributária: quando mandar o grupo IBS/CBS e o código da operação (cIndOp)
     if (body.ibscbs !== undefined) {
       if (!['auto', 'sempre', 'nunca'].includes(body.ibscbs)) return res.status(400).json({ erro: 'IBS/CBS na nota: use auto, sempre ou nunca.' });
@@ -177,6 +185,8 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     // Comércio que só vende (NF-e/NFC-e) não tem código de serviço: só confere quando foi preenchido
     if (f.codigoServico && f.codigoServico.length !== 6) return res.status(400).json({ erro: 'O código de tributação nacional do serviço tem 6 dígitos (ex.: 010701).' });
     const patch = { fiscal: f };
+    // Mudou como declarar: o que estava para conferir volta para a rotina do dia 05
+    if (body.pgdasMercadorias !== undefined || body.pgdasServicos !== undefined || body.automatico !== undefined) for (const a of db.lista('apuracoes', (x) => x.usuarioId === u.id && x.auto && x.auto.conferir)) db.atualiza('apuracoes', a.id, { auto: null });
     if (body.proximoDps) patch.proximoDps = Math.max(1, Number(body.proximoDps) || 1);
     res.json({ usuario: auth.publico(db.atualiza('usuarios', u.id, patch)) });
   }
@@ -1010,7 +1020,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const anexos = {};
     for (const [t, a] of Object.entries(req.body.anexos || {})) if (['servicos', 'mercadorias', 'transporte'].includes(t) && ['I', 'II', 'III', 'IV', 'V'].includes(a)) anexos[t] = a;
     if (Object.keys(anexos).length) ajuste.anexos = anexos;
-    db.atualiza('apuracoes', reg.id, { ajuste, status: 'calculada', aprovado: null });
+    db.atualiza('apuracoes', reg.id, { ajuste, status: 'calculada', aprovado: null, auto: null });
     res.json({ linha: linhaDe(u, req.params.comp) });
   });
   admin.post('/apuracoes/:id/:comp/aprovar', (req, res) => {
@@ -1019,7 +1029,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const reg = apuracao.registro(u, req.params.comp);
     if (reg.status !== 'calculada') return res.status(409).json({ erro: 'Esta competência já foi aprovada.' });
     const calc = apuracao.calcula(u, req.params.comp, apuracao.receitas(u), reg.ajuste || {});
-    db.atualiza('apuracoes', reg.id, { status: 'aprovada', aprovado: calc, aprovadoEm: new Date().toISOString() });
+    db.atualiza('apuracoes', reg.id, { status: 'aprovada', aprovado: calc, aprovadoEm: new Date().toISOString(), auto: null });
     res.json({ linha: linhaDe(u, req.params.comp) });
   });
   // ---- Integra Contador: puxa a guia do DAS direto da Receita ----
@@ -1066,23 +1076,30 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const hojeBr = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
     let g;
     try { g = await integra.geraDas(u.cnpj, req.params.comp, { vencido: vencOriginal < hojeBr }); } catch (err) { return res.status(502).json({ erro: err.message }); }
-    if (reg.status === 'calculada') reg = db.atualiza('apuracoes', reg.id, { status: 'aprovada', aprovado: apuracao.calcula(u, req.params.comp, apuracao.receitas(u), reg.ajuste || {}), aprovadoEm: new Date().toISOString() });
+    const { das, envio, whats } = await publicaDas(u, req.params.comp, reg, g, vencOriginal);
+    res.json({ linha: linhaDe(u, req.params.comp), das, envio, whatsapp: whats, telefone: u.telefone || '' });
+  });
+
+  // Guarda o DAS gerado na Receita, avisa no site e manda ao cliente por e-mail e WhatsApp
+  async function publicaDas(u, comp, reg, g, vencOriginal) {
+    if (reg.status === 'calculada') reg = db.atualiza('apuracoes', reg.id, { status: 'aprovada', aprovado: apuracao.calcula(u, comp, apuracao.receitas(u), reg.ajuste || {}), aprovadoEm: new Date().toISOString() });
     const tokenDas = (reg.das && reg.das.token) || crypto.randomBytes(12).toString('base64url');
     fs.mkdirSync(path.join(DADOS_DIR, 'das'), { recursive: true });
     fs.writeFileSync(path.join(DADOS_DIR, 'das', `${tokenDas}.pdf`), g.pdf);
     const das = { pdf: `${site}/das/${tokenDas}`, token: tokenDas, linhaDigitavel: '', valor: g.valor || (reg.aprovado && reg.aprovado.valor) || 0, vencimento: g.pagarAte || g.vencimento || vencOriginal, principal: g.principal, multa: g.multa, juros: g.juros, numeroDocumento: g.numeroDocumento, origem: 'integra', em: new Date().toISOString() };
     db.atualiza('apuracoes', reg.id, { status: 'das_disponivel', das });
-    const alerta = { em: new Date().toISOString(), texto: `Seu DAS de ${nomeComp(req.params.comp)} está disponível: ${brl(das.valor)}${g.multa || g.juros ? ' (com multa e juros)' : ''}, pague até ${das.vencimento.split('-').reverse().join('/')}. Veja em Minha empresa › Seu DAS.` };
-    db.atualiza('usuarios', u.id, { alertas: [alerta, ...(u.alertas || [])].slice(0, 30) });
+    const alerta = { em: new Date().toISOString(), texto: `Seu DAS de ${nomeComp(comp)} está disponível: ${brl(das.valor)}${g.multa || g.juros ? ' (com multa e juros)' : ''}, pague até ${das.vencimento.split('-').reverse().join('/')}. Veja em Minha empresa › Seu DAS.` };
+    const atual = db.acha('usuarios', (x) => x.id === u.id) || u;
+    db.atualiza('usuarios', u.id, { alertas: [alerta, ...(atual.alertas || [])].slice(0, 30) });
     // E-mail ao cliente com a guia anexa (quando o e-mail estiver configurado)
     let envio = { ok: false, erro: 'e-mail não configurado' };
     if (canais.emailAtivo() && u.email) {
-      envio = await canais.enviaEmail({ para: u.email, assunto: `DAS ${nomeComp(req.params.comp)} · ${brl(das.valor)} · pague até ${das.vencimento.split('-').reverse().join('/')}`, html: `<p>Segue a guia do DAS de <b>${nomeComp(req.params.comp)}</b> de ${(u.empresa && u.empresa.razaoSocial) || u.nome}.</p><p><b>Valor:</b> ${brl(das.valor)}${g.multa || g.juros ? ` (principal ${brl(g.principal)} + multa ${brl(g.multa)} + juros ${brl(g.juros)})` : ''}<br><b>Pagar até:</b> ${das.vencimento.split('-').reverse().join('/')}</p><p><a href="${das.pdf}">Abrir a guia (PDF)</a></p>`, anexos: [{ nome: `DAS ${req.params.comp}.pdf`, conteudo: g.pdf }] }).catch((err) => ({ ok: false, erro: err.message }));
+      envio = await canais.enviaEmail({ para: u.email, assunto: `DAS ${nomeComp(comp)} · ${brl(das.valor)} · pague até ${das.vencimento.split('-').reverse().join('/')}`, html: `<p>Segue a guia do DAS de <b>${nomeComp(comp)}</b> de ${(u.empresa && u.empresa.razaoSocial) || u.nome}.</p><p><b>Valor:</b> ${brl(das.valor)}${g.multa || g.juros ? ` (principal ${brl(g.principal)} + multa ${brl(g.multa)} + juros ${brl(g.juros)})` : ''}<br><b>Pagar até:</b> ${das.vencimento.split('-').reverse().join('/')}</p><p><a href="${das.pdf}">Abrir a guia (PDF)</a></p>`, anexos: [{ nome: `DAS ${comp}.pdf`, conteudo: g.pdf }] }).catch((err) => ({ ok: false, erro: err.message }));
     }
     // WhatsApp do cliente com a guia anexa (quando o WhatsApp estiver configurado)
-    const whats = await avisos.guia(u, { descricao: `DAS ${nomeComp(req.params.comp)}`, valor: das.valor, vencimento: das.vencimento, link: das.pdf, chave: `das-${u.id}-${req.params.comp}-${das.vencimento}` });
-    res.json({ linha: linhaDe(u, req.params.comp), das, envio, whatsapp: whats, telefone: u.telefone || '' });
-  });
+    const whats = await avisos.guia(u, { descricao: `DAS ${nomeComp(comp)}`, valor: das.valor, vencimento: das.vencimento, link: das.pdf, chave: `das-${u.id}-${comp}-${das.vencimento}` });
+    return { das, envio, whats };
+  }
 
   // Conferir com a Receita: o que foi declarado no PGDAS-D x o faturamento das notas
   // 1 consulta por ano (declarou? DAS pago?) + 1 por mês declarado (valores lidos do PDF da declaração)
@@ -1848,8 +1865,133 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
   // Situação fiscal mensal, guia da parcela do mês e lembretes de vencimento pelo WhatsApp.
   const DIA_MS = 24 * 60 * 60 * 1000;
   const velho = (iso, dias) => !iso || Date.now() - Date.parse(iso) > dias * DIA_MS;
+  // ---------- Rotina do mês (a partir do dia 05, horário de Brasília) ----------
+  // Para cada empresa do Simples da carteira (desligável por empresa em fiscal.automatico):
+  //  1. baixa as notas;  2. entrega o PGDAS-D do mês passado (zerado, ou com as atividades das notas, só
+  //     depois de a Receita calcular o mesmo valor que nós);  3. gera o DAS e manda ao cliente;
+  //  4. com pró-labore ou funcionários: entrega a DCTFWeb e manda o DARF (tenta todo dia até o dia 15,
+  //     porque ela só existe depois que a folha fecha o eSocial).
+  // O que não dá para afirmar fica "para conferir", com o motivo; nada é transmitido no escuro.
+  const mesAnterior = (comp) => { const d = new Date(Date.UTC(+comp.slice(0, 4), +comp.slice(5, 7) - 2, 1)); return d.toISOString().slice(0, 7); };
+  const temFolha = (u) => !!((u.prolabore && ((u.prolabore.socios || []).length || (u.prolabore.empregados || []).length)) || (u.preferencias && u.preferencias.funcionarios));
+  const entregaDe = (r) => ({ idDeclaracao: r.idDeclaracao, transmitidaEm: r.transmitidaEm, mensagens: r.mensagens, declaracao: guardaPdf(r.declaracao), recibo: guardaPdf(r.recibo), multa: r.multa ? { ...r.multa, notificacao: guardaPdf(r.notificacaoMaed), darf: guardaPdf(r.darfMaed) } : null, automatica: true });
+  const capturaEmDia = (u, hoje) => !!(u.certificado && u.certificado.ativo && u.certificado.ultimaBusca && u.certificado.ultimaBusca.slice(0, 7) >= hoje.slice(0, 7));
+
+  // PGDAS-D + DAS de uma empresa. Devolve 'das' | 'zerada' | 'ja_declarada' e grava o resultado em reg.auto
+  async function pgdasAutomatico(u, comp, hoje, cacheDecl) {
+    let reg = apuracao.registro(u, comp);
+    const conferir = (motivos) => { db.atualiza('apuracoes', reg.id, { auto: { em: new Date().toISOString(), dia: hoje, conferir: motivos } }); return { conferir: motivos }; };
+    // Já declarado (pelo escritório, no portal)? Então só falta a guia
+    const ano = comp.slice(0, 4);
+    if (!cacheDecl[ano]) cacheDecl[ano] = await integra.declaracoesDoAno(u.cnpj, ano);
+    const naReceita = cacheDecl[ano][comp];
+    const vencOriginal = apuracao.calcula(u, comp, apuracao.receitas(u), reg.ajuste || {}).vencimento;
+    const vencido = vencOriginal < hoje;
+    if (naReceita && naReceita.declarada) {
+      if (naReceita.dasPago) { db.atualiza('apuracoes', reg.id, { status: 'paga', pagoEm: reg.pagoEm || new Date().toISOString() }); return { feito: 'ja_paga' }; }
+      const calcJa = reg.aprovado || apuracao.calcula(u, comp, apuracao.receitas(u), reg.ajuste || {});
+      if (!naReceita.das.length && !(calcJa.valor > 0)) { db.atualiza('apuracoes', reg.id, { status: 'entregue', entregueEm: reg.entregueEm || new Date().toISOString(), auto: { em: new Date().toISOString(), dia: hoje, feito: 'ja_declarada' } }); return { feito: 'ja_declarada' }; }
+      const g = await integra.geraDas(u.cnpj, comp, { vencido });
+      await publicaDas(u, comp, reg, g, vencOriginal);
+      db.atualiza('apuracoes', reg.id, { auto: { em: new Date().toISOString(), dia: hoje, feito: 'das' } });
+      return { feito: 'das' };
+    }
+    // Só com as notas em dia: o certificado precisa ter baixado as notas neste mês
+    if (!capturaEmDia(u, hoje)) return conferir(['As notas da empresa não estão sendo baixadas pelo certificado: confira o faturamento do mês.']);
+    const calc = reg.status !== 'calculada' && reg.aprovado ? reg.aprovado : apuracao.calcula(u, comp, apuracao.receitas(u), reg.ajuste || {});
+    if (calc.semMovimento) {
+      const r = await integra.entregaSemMovimento(u.cnpj, comp);
+      db.atualiza('apuracoes', reg.id, { status: 'entregue', aprovado: calc, aprovadoEm: reg.aprovadoEm || new Date().toISOString(), entregueEm: new Date().toISOString(), entrega: entregaDe(r), auto: { em: new Date().toISOString(), dia: hoje, feito: 'zerada' } });
+      return { feito: 'zerada' };
+    }
+    if (calc.rbt12 > 3600000) return conferir(['RBT12 acima do sublimite de R$ 3,6 milhões: ICMS e ISS saem do DAS.']);
+    const { atividades, pendencias, retido } = apuracao.atividadesPgdas(u, calc);
+    if (pendencias.length) return conferir(pendencias);
+    const folha = prolabore.folhaDoMes(u, comp, (calc.partes.find((p) => p.tipo === 'servicos') || {}).anexo);
+    // 1º a Receita calcula (sem gravar); só transmite se bater com a nossa apuração
+    const v = await integra.entregaPgdas(u.cnpj, comp, { atividades, folha, transmitir: false });
+    const aliqServ = Math.max(0, ...calc.partes.filter((p) => p.tipo === 'servicos').map((p) => p.aliquota));
+    const minimo = calc.valor - retido * aliqServ - 1;
+    const maximo = calc.valor + Math.max(1, calc.valor * 0.005);
+    if (!(v.totalDevido >= minimo && v.totalDevido <= maximo)) return conferir([`A Receita calculou ${brl(v.totalDevido)} e a nossa apuração deu ${brl(calc.valor)}: confira RBT12, anexo e folha antes de transmitir.`]);
+    const r = await integra.entregaPgdas(u.cnpj, comp, { atividades, folha, transmitir: true });
+    reg = db.atualiza('apuracoes', reg.id, { status: 'aprovada', aprovado: { ...calc, atividades }, aprovadoEm: reg.aprovadoEm || new Date().toISOString(), entrega: entregaDe(r) });
+    const g = await integra.geraDas(u.cnpj, comp, { vencido });
+    await publicaDas(u, comp, reg, g, vencOriginal);
+    db.atualiza('apuracoes', reg.id, { auto: { em: new Date().toISOString(), dia: hoje, feito: 'das', receitaCalculou: v.totalDevido } });
+    return { feito: 'das' };
+  }
+
+  // Valor do DARF lido do PDF (melhor esforço: "Valor Total do Documento")
+  async function valorDoDarf(buf) {
+    try {
+      const { text } = await require('pdf-parse/lib/pdf-parse.js')(buf);
+      const m = text.replace(/\s+/g, ' ').match(/Valor Total do Documento\s*([\d.]+,\d{2})/i) || text.replace(/\s+/g, ' ').match(/Total\s*([\d.]+,\d{2})/i);
+      return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : null;
+    } catch { return null; }
+  }
+
+  // DCTFWeb + DARF de uma empresa
+  async function dctfwebAutomatica(u, comp, hoje) {
+    const reg = db.acha('dctfweb', (x) => x.usuarioId === u.id && x.competencia === comp) || db.insere('dctfweb', { usuarioId: u.id, competencia: comp, status: 'aguardando', tentativas: 0 });
+    if (reg.status === 'entregue' || reg.status === 'paga' || reg.dia === hoje) return null;
+    try {
+      const r = await integra.entregaDctfweb(u.cnpj, comp);
+      const pdf = guardaPdf(r.pdf);
+      const vencimento = require('./agenda').vencimentoDarf(comp);
+      const valor = r.pdf ? await valorDoDarf(r.pdf) : null;
+      db.atualiza('dctfweb', reg.id, { status: 'entregue', dia: hoje, recibo: r.recibo, entregueEm: new Date().toISOString(), guia: pdf ? { pdf, vencimento, valor } : null, erro: null });
+      if (pdf) {
+        const desc = `DCTFWeb ${nomeComp(comp)} (INSS/IRRF)`;
+        if (canais.emailAtivo() && u.email) await canais.enviaEmail({ para: u.email, assunto: `${desc} · pague até ${vencimento.split('-').reverse().join('/')}`, html: `<p>Segue o DARF da DCTFWeb de <b>${nomeComp(comp)}</b> (INSS e IRRF do pró-labore e da folha) de ${(u.empresa && u.empresa.razaoSocial) || u.nome}.</p><p>${valor ? `<b>Valor:</b> ${brl(valor)}<br>` : ''}<b>Pagar até:</b> ${vencimento.split('-').reverse().join('/')}</p><p><a href="${pdf}">Abrir a guia (PDF)</a></p>`, anexos: [{ nome: `DARF DCTFWeb ${comp}.pdf`, conteudo: r.pdf }] }).catch(() => null);
+        await avisos.guia(u, { descricao: desc, valor: valor || 0, vencimento, link: pdf, chave: `dctf-${u.id}-${comp}` });
+      }
+      return 'entregue';
+    } catch (err) {
+      db.atualiza('dctfweb', reg.id, { dia: hoje, tentativas: (reg.tentativas || 0) + 1, erro: err.message });
+      return 'erro';
+    }
+  }
+
+  async function rotinaMensal(hoje) {
+    const res = { competencia: null, das: 0, zeradas: 0, dctfweb: 0, conferir: 0, erros: 0 };
+    if (Number(hoje.slice(8, 10)) < 5 || !integra.situacao().ativo) return res;
+    const comp = mesAnterior(hoje.slice(0, 7));
+    res.competencia = comp;
+    for (let u of empresasEscritorio()) {
+      if (!doSimples(u) || (u.fiscal && u.fiscal.automatico === false)) continue;
+      const abertura = String((u.empresa && u.empresa.abertura) || '').slice(0, 7);
+      if (abertura && comp < abertura) continue;
+      // Notas do mês: baixa de novo se a última busca for de antes de hoje
+      if (u.certificado && u.certificado.ativo && String(u.certificado.ultimaBusca || '').slice(0, 10) < hoje) {
+        try { await captura.rodaUsuario(u); } catch (err) { console.warn('[rotina mensal] captura', u.id, err.message); }
+        u = db.acha('usuarios', (x) => x.id === u.id) || u;
+      }
+      const reg = apuracao.registro(u, comp);
+      const auto = reg.auto || {};
+      // Uma tentativa por dia; para conferir só volta quando o escritório mexer (ajuste/aprovação limpa o aviso)
+      if (['calculada', 'aprovada'].includes(reg.status) && !reg.das && !auto.conferir && auto.dia !== hoje && (auto.tentativas || 0) < 3) {
+        try {
+          const r = await pgdasAutomatico(u, comp, hoje, {});
+          if (r.conferir) res.conferir++; else if (r.feito === 'das') res.das++; else if (r.feito === 'zerada') res.zeradas++;
+        } catch (err) {
+          console.warn('[rotina mensal] pgdas', u.id, err.message);
+          db.atualiza('apuracoes', reg.id, { auto: { em: new Date().toISOString(), dia: hoje, erro: err.message, tentativas: (auto.tentativas || 0) + 1 } });
+          res.erros++;
+        }
+      }
+      if (temFolha(u) && Number(hoje.slice(8, 10)) <= 15) {
+        const r = await dctfwebAutomatica(u, comp, hoje);
+        if (r === 'entregue') res.dctfweb++;
+      }
+    }
+    if (res.das || res.zeradas || res.dctfweb || res.conferir || res.erros) db.insere('rotinasMensais', { em: new Date().toISOString(), dia: hoje, ...res });
+    return res;
+  }
+
   async function rotinas({ hoje = require('./agenda').hojeSP() } = {}) {
     const feito = { situacao: 0, parcelas: 0, lembretes: 0, codigos: 0 };
+    try { feito.mensal = await rotinaMensal(hoje); } catch (err) { console.warn('[rotinas] mensal', err.message); }
     try { feito.codigos = (await preencheCodigos()).preenchidas; } catch (err) { console.warn('[rotinas] codigos', err.message); }
     const ativo = integra.situacao().ativo;
     for (const u of empresasEscritorio()) {
@@ -1865,11 +2007,14 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
           } catch (err) { console.warn('[rotinas] parcela', u.id, err.message); }
         }
       }
-      // Lembretes: 3 dias antes e no dia do vencimento, para guias ainda não pagas
+      // Lembretes de pagamento do DAS e do DARF da DCTFWeb: dias 10 e 15 do mês e no dia do vencimento
       const emDias = (d) => Math.round((Date.parse(d) - Date.parse(hoje)) / DIA_MS);
+      const diaLembrete = (venc) => { const n = emDias(venc); return n === 0 || (n > 0 && ['10', '15'].includes(hoje.slice(8, 10))); };
       for (const reg of db.lista('apuracoes', (a) => a.usuarioId === u.id && a.status === 'das_disponivel' && a.das && a.das.vencimento)) {
-        const n = emDias(reg.das.vencimento);
-        if (n === 3 || n === 0) { const r = await avisos.lembrete(u, { descricao: `DAS ${nomeComp(reg.competencia)}`, valor: reg.das.valor, vencimento: reg.das.vencimento, link: reg.das.pdf, chave: `lemb-${reg.id}-${hoje}` }); if (r.ok && !r.repetido) feito.lembretes++; }
+        if (diaLembrete(reg.das.vencimento)) { const r = await avisos.lembrete(u, { descricao: `DAS ${nomeComp(reg.competencia)}`, valor: reg.das.valor, vencimento: reg.das.vencimento, link: reg.das.pdf, chave: `lemb-${reg.id}-${hoje}` }); if (r.ok && !r.repetido) feito.lembretes++; }
+      }
+      for (const d of db.lista('dctfweb', (x) => x.usuarioId === u.id && x.status === 'entregue' && x.guia && x.guia.vencimento)) {
+        if (diaLembrete(d.guia.vencimento)) { const r = await avisos.lembrete(u, { descricao: `DCTFWeb ${nomeComp(d.competencia)}`, valor: d.guia.valor || 0, vencimento: d.guia.vencimento, link: d.guia.pdf, chave: `lemb-dctf-${d.id}-${hoje}` }); if (r.ok && !r.repetido) feito.lembretes++; }
       }
       for (const [parcela, g] of Object.entries((u.parcelamento && u.parcelamento.guias) || {})) {
         const n = g.vencimento ? emDias(g.vencimento) : -1;
@@ -1879,6 +2024,25 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     return feito;
   }
   admin.post('/escritorio/rotinas', soGestor, async (req, res) => res.json(await rotinas()));
+  admin.get('/escritorio/rotina-mensal', (req, res) => {
+    const ver = naCarteira(req);
+    const hoje = require('./agenda').hojeSP();
+    const comp = mesAnterior(hoje.slice(0, 7));
+    const ultima = db.lista('rotinasMensais', () => true).sort((a, b) => b.em.localeCompare(a.em))[0] || null;
+    const nome = (u) => (u.empresa && u.empresa.razaoSocial) || u.nome;
+    const empresas = [];
+    for (const u of empresasEscritorio().filter((x) => doSimples(x) && ver(x))) {
+      const reg = db.acha('apuracoes', (a) => a.usuarioId === u.id && a.competencia === comp);
+      const d = db.acha('dctfweb', (x) => x.usuarioId === u.id && x.competencia === comp);
+      const auto = (reg && reg.auto) || {};
+      empresas.push({
+        id: u.id, nome: nome(u), automatico: !(u.fiscal && u.fiscal.automatico === false),
+        pgdas: reg ? reg.status : 'calculada', conferir: auto.conferir || null, erro: auto.erro || null, feito: auto.feito || null, das: reg && reg.das ? { valor: reg.das.valor, vencimento: reg.das.vencimento } : null,
+        dctfweb: temFolha(u) ? (d ? { status: d.status, erro: d.erro || null, guia: d.guia || null } : { status: 'aguardando' }) : null,
+      });
+    }
+    res.json({ competencia: comp, dia05: `${hoje.slice(0, 7)}-05`, ativo: integra.situacao().ativo, ultima, empresas: empresas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) });
+  });
 
   // Assistente (chat) do painel: a IA usa estas mesmas rotas, com o login de quem está pedindo
   admin.use('/escritorio/assistente', require('./chat').rotas({ assistente }));
