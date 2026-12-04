@@ -1,0 +1,178 @@
+// Pró-labore dos sócios: INSS, IRRF, custo da empresa e efeito no Fator R do Simples Nacional.
+// O contador informa quantos salários mínimos cada sócio retira; o resto sai daqui.
+// Regras: Lei 8.212/91, art. 21 e 22 (INSS 11% do sócio; 20% patronal só fora do Simples ou no Anexo IV);
+// Lei 15.191/2025 (tabela mensal do IRRF) e Lei 15.270/2025 (redução até R$ 5.000 a partir de 2026);
+// LC 123/2006, art. 18, §5º-J e §5º-M (Fator R: folha de 12 meses ÷ RBT12, 28% ou mais = Anexo III).
+// VALORES precisa ser conferido e atualizado a cada virada de ano.
+const { aliquotaEfetiva, REGRAS } = require('../public/tributos');
+const { FATOR_R } = require('../radar');
+
+const r2 = (v) => Math.round(v * 100) / 100;
+const so = (s) => String(s || '').replace(/\D/g, '');
+
+const VALORES = {
+  2026: {
+    salarioMinimo: 1621.0,
+    tetoInss: 8475.55,
+    aliquotaInss: 0.11,
+    // [até, alíquota, parcela a deduzir]
+    irrf: [[2428.8, 0, 0], [2826.65, 0.075, 182.16], [3751.05, 0.15, 394.16], [4664.68, 0.225, 675.49], [Infinity, 0.275, 908.73]],
+    dependente: 189.59,
+    simplificado: 607.2,
+    redutor: { zeraAte: 5000, reducaoMax: 312.89, ate: 7350, fixo: 978.62, fator: 0.133145 },
+    retencaoMinima: 10,
+  },
+};
+const CPP = 0.2;
+const FGTS = 0.08;
+const LIMITE_FATOR = REGRAS.simples.fatorR || 0.28;
+
+function valoresDe(ano) {
+  const anos = Object.keys(VALORES).map(Number).sort((a, b) => a - b);
+  const usado = anos.filter((a) => a <= ano).pop() || anos[0];
+  return { ano: usado, ...VALORES[usado], desatualizado: usado !== ano };
+}
+
+const sujeitoFatorR = (cnae) => { const c = so(cnae); return !!c && FATOR_R.some((p) => c.startsWith(p)); };
+
+// Regime para o pró-labore: MEI não tem; fora do Simples ou Anexo IV a empresa paga 20% de CPP
+function regimeDe(u, anexoServicos) {
+  const e = u.empresa || {};
+  if (e.mei) return { tipo: 'mei', pagaCpp: false };
+  if (e.simples) return { tipo: 'simples', pagaCpp: anexoServicos === 'IV' };
+  return { tipo: 'normal', pagaCpp: true };
+}
+
+// INSS e IRRF de um sócio, sobre o valor bruto do mês
+function calculaSocio(bruto, dependentes, V) {
+  const inss = r2(Math.min(bruto, V.tetoInss) * V.aliquotaInss);
+  const legal = r2(inss + dependentes * V.dependente);
+  const simplificado = V.simplificado > legal;
+  const deducao = simplificado ? V.simplificado : legal;
+  const base = Math.max(0, r2(bruto - deducao));
+  const [, al, pd] = V.irrf.find(([ate]) => base <= ate);
+  const irTabela = Math.max(0, r2(base * al - pd));
+  let reducao = 0;
+  if (V.redutor && irTabela > 0) {
+    const R = V.redutor;
+    if (bruto <= R.zeraAte) reducao = Math.min(irTabela, R.reducaoMax);
+    else if (bruto <= R.ate) reducao = Math.min(irTabela, Math.max(0, r2(R.fixo - R.fator * bruto)));
+  }
+  let irrf = r2(irTabela - reducao);
+  const dispensado = irrf > 0 && irrf <= V.retencaoMinima;
+  if (dispensado) irrf = 0;
+  return {
+    bruto: r2(bruto), inss, deducao: r2(deducao), simplificado, baseIr: base, aliquotaIr: al, irTabela, reducao: r2(reducao), irrf,
+    irDispensado: dispensado, liquido: r2(bruto - inss - irrf), abaixoDoMinimo: bruto < V.salarioMinimo - 0.005,
+  };
+}
+
+// Valor bruto de um sócio: salários mínimos do ano ou um valor fixo
+const brutoDe = (s, V) => r2(s.salariosMinimos != null && s.salariosMinimos !== '' ? Number(s.salariosMinimos) * V.salarioMinimo : Number(s.valor || 0));
+
+// Valida e normaliza o que o contador mandou
+function normaliza(corpo) {
+  const erros = [];
+  const socios = (Array.isArray(corpo.socios) ? corpo.socios : []).slice(0, 20).map((s, i) => {
+    const sm = s.salariosMinimos === '' || s.salariosMinimos == null ? null : Number(String(s.salariosMinimos).replace(',', '.'));
+    const valor = s.valor === '' || s.valor == null ? null : Number(String(s.valor).replace(',', '.'));
+    const nome = String(s.nome || '').trim().slice(0, 120);
+    if (!nome) erros.push(`Sócio ${i + 1}: falta o nome.`);
+    if (sm == null && valor == null) erros.push(`${nome || `Sócio ${i + 1}`}: informe quantos salários mínimos ou o valor.`);
+    if (sm != null && !(sm > 0 && sm <= 100)) erros.push(`${nome || `Sócio ${i + 1}`}: quantidade de salários mínimos inválida.`);
+    if (valor != null && sm == null && !(valor > 0 && valor <= 1e6)) erros.push(`${nome || `Sócio ${i + 1}`}: valor inválido.`);
+    const dep = Math.max(0, Math.min(20, Math.floor(Number(s.dependentes) || 0)));
+    const cpf = so(s.cpf).slice(0, 11);
+    return { nome, cpf, salariosMinimos: sm != null ? r2(sm) : null, valor: sm != null ? null : r2(valor || 0), dependentes: dep };
+  });
+  if (!socios.length) erros.push('Informe pelo menos um sócio.');
+  const funcionarios = Math.max(0, r2(Number(String(corpo.funcionarios || 0).replace(',', '.')) || 0));
+  const inicio = /^\d{4}-\d{2}$/.test(String(corpo.inicio || '')) ? corpo.inicio : null;
+  return { erros, config: { socios, funcionarios, inicio } };
+}
+
+// Folha mensal que entra no Fator R: pró-labore + salários + FGTS (+ CPP quando paga)
+function folhaMensal(config, V, pagaCpp) {
+  const pl = config.socios.reduce((t, s) => t + brutoDe(s, V), 0);
+  return r2(pl * (pagaCpp ? 1 + CPP : 1) + (config.funcionarios || 0) * (1 + FGTS));
+}
+
+// Fator R de uma competência da apuração (usado no cálculo do DAS)
+function fatorDaApuracao(u, comp, rb, anexoServicos) {
+  if (!u.prolabore || !u.empresa || !u.empresa.simples || u.empresa.mei || !sujeitoFatorR(u.empresa.cnae)) return null;
+  if (!(rb && rb.valor > 0)) return null;
+  const V = valoresDe(Number(comp.slice(0, 4)));
+  const mensal = folhaMensal(u.prolabore, V, regimeDe(u, anexoServicos).pagaCpp);
+  // Início de atividade: o RBT12 já é proporcional (média × 12); a folha segue a mesma regra
+  let meses = 12;
+  if (!/^Início|^Primeiro/.test(rb.regra || '') && u.prolabore.inicio && u.prolabore.inicio < comp) {
+    const [a, m] = comp.split('-').map(Number);
+    const [ai, mi] = u.prolabore.inicio.split('-').map(Number);
+    meses = Math.min(12, (a - ai) * 12 + (m - mi));
+  } else if (u.prolabore.inicio && u.prolabore.inicio >= comp) meses = 0;
+  const folha12 = r2(mensal * meses);
+  const fator = folha12 / rb.valor;
+  return { fator: Math.round(fator * 10000) / 10000, folha12, anexo: fator >= LIMITE_FATOR ? 'III' : 'V' };
+}
+
+// Cálculo completo para a tela e para o chat
+function calcula(u, config, { rbt12 = 0, receitaMes = 0, anexoServicos = 'III', ano = new Date().getFullYear() } = {}) {
+  const V = valoresDe(ano);
+  const reg = regimeDe(u, anexoServicos);
+  const avisos = [];
+  if (reg.tipo === 'mei') avisos.push('Empresa MEI não tem pró-labore: o MEI recolhe o DAS-MEI fixo.');
+  if (V.desatualizado) avisos.push(`Valores legais de ${ano} ainda não cadastrados: o cálculo usa os de ${V.ano}.`);
+  const socios = config.socios.map((s) => {
+    const c = calculaSocio(brutoDe(s, V), s.dependentes || 0, V);
+    if (c.abaixoDoMinimo) avisos.push(`${s.nome}: pró-labore abaixo do salário mínimo (R$ ${V.salarioMinimo.toFixed(2).replace('.', ',')}). O INSS não aceita contribuição menor.`);
+    return { ...s, ...c };
+  });
+  const tot = (k) => r2(socios.reduce((t, s) => t + s[k], 0));
+  const bruto = tot('bruto');
+  const cpp = reg.pagaCpp ? r2(bruto * CPP) : 0;
+  const empresa = {
+    proLabore: bruto, inssSocios: tot('inss'), irrf: tot('irrf'), liquido: tot('liquido'), cpp,
+    guiaInss: r2(tot('inss') + cpp), custoMensal: r2(bruto + cpp), custoAnual: r2((bruto + cpp) * 12),
+    pagaCpp: reg.pagaCpp, motivoCpp: reg.pagaCpp ? (reg.tipo === 'normal' ? 'Fora do Simples: 20% de INSS patronal sobre o pró-labore.' : 'Anexo IV do Simples: 20% de INSS patronal sobre o pró-labore.') : (reg.tipo === 'simples' ? 'No Simples (anexos I, II, III e V) o INSS patronal já está dentro do DAS.' : ''),
+  };
+  let fatorR = null;
+  if (reg.tipo === 'simples' && sujeitoFatorR(u.empresa && u.empresa.cnae)) {
+    const mensal = folhaMensal(config, V, reg.pagaCpp);
+    const folha12 = r2(mensal * 12);
+    fatorR = { sujeito: true, folhaMensal: mensal, folha12, rbt12: r2(rbt12), limite: LIMITE_FATOR };
+    if (rbt12 > 0) {
+      const f = folha12 / rbt12;
+      const aIII = aliquotaEfetiva('III', rbt12);
+      const aV = aliquotaEfetiva('V', rbt12);
+      const rec = receitaMes > 0 ? receitaMes : rbt12 / 12;
+      // Pró-labore total mínimo para chegar a 28%
+      const minTotal = Math.max(0, r2((LIMITE_FATOR * rbt12) / 12 - (config.funcionarios || 0) * (1 + FGTS)));
+      const n = config.socios.length || 1;
+      const porSocio = Math.max(V.salarioMinimo, Math.ceil((minTotal / n) * 100) / 100);
+      const smPorSocio = Math.ceil((porSocio / V.salarioMinimo) * 100) / 100;
+      // Quanto custaria subir o pró-labore até o mínimo (INSS + IR a mais) x quanto o DAS cai
+      const atual = socios.reduce((t, s) => t + s.inss + s.irrf, 0);
+      const comMinimo = config.socios.reduce((t, s) => {
+        const b = Math.max(brutoDe(s, V), porSocio);
+        const c = calculaSocio(b, s.dependentes || 0, V);
+        return t + c.inss + c.irrf;
+      }, 0);
+      Object.assign(fatorR, {
+        fator: Math.round(f * 10000) / 10000, anexo: f >= LIMITE_FATOR ? 'III' : 'V',
+        aliquotaIII: aIII, aliquotaV: aV, receitaMes: r2(rec),
+        dasIII: r2(rec * aIII), dasV: r2(rec * aV), diferencaMes: r2(rec * (aV - aIII)),
+        minimo: { totalMensal: minTotal, porSocio: r2(porSocio), salariosMinimosPorSocio: smPorSocio },
+        custoExtraMes: r2(Math.max(0, comMinimo - atual)),
+        economiaMes: f >= LIMITE_FATOR ? 0 : r2(rec * (aV - aIII) - Math.max(0, comMinimo - atual)),
+      });
+      if (f < LIMITE_FATOR) avisos.push(`Fator R em ${(f * 100).toFixed(1).replace('.', ',')}%: os serviços caem no Anexo V. Com ${String(smPorSocio).replace('.', ',')} salário(s) mínimo(s) por sócio vai para o Anexo III.`);
+    } else avisos.push('Sem faturamento dos últimos 12 meses: não dá para calcular o Fator R ainda.');
+  } else if (reg.tipo === 'simples') fatorR = { sujeito: false };
+  return {
+    ano: V.ano, valores: { salarioMinimo: V.salarioMinimo, tetoInss: V.tetoInss, dependente: V.dependente, simplificado: V.simplificado },
+    regime: reg.tipo, socios, empresa, fatorR, avisos,
+    vencimento: 'INSS e IRRF do pró-labore: DARF da DCTFWeb até o dia 20 do mês seguinte; eSocial (S-1200 e S-1210) até o dia 15.',
+  };
+}
+
+module.exports = { VALORES, valoresDe, calculaSocio, calcula, normaliza, fatorDaApuracao, sujeitoFatorR, folhaMensal, brutoDe };

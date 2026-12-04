@@ -439,3 +439,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
   .bolha { max-width: 92%; }
   .cartao-conf, .acao-res { margin-left: 0; width: 100%; }
 }
+
+/* Pró-labore */
+.pl-todos { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.pl-todos .campo { margin: 0; }
+.pl-sm { display: flex; align-items: center; gap: 8px; }
+.pl-sm input { width: 90px; }
+.tabela-rolar { overflow-x: auto; }
+.pl-tabela input { width: 100%; padding: 7px 9px; border: 1px solid var(--borda, #d8dce3); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+.pl-tabela input.pl-num { width: 84px; }
+.pl-tabela input.pl-nome { min-width: 200px; }
+.pl-tabela td { vertical-align: middle; }
+.btn-icone { border: 0; background: transparent; color: var(--erro); font-size: 1.3rem; cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.btn-icone:hover { background: var(--erro-bg); }
+#plMais { margin-top: 10px; }
+.pl-extras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.pl-card, .pl-fator { margin-bottom: 18px; }
+.pl-fator-num { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 6px 0 14px; }
+.pl-fator-num b { font-size: 2rem; }
+.pl-compara { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pl-compara div { border: 1px solid var(--borda, #d8dce3); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.pl-compara b { font-size: 1.15rem; }
+.pl-fator .btn { margin-top: 10px; }
+.pl-nota { font-size: .84rem; margin: 6px 0 12px; }
+.pl-acoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 24px; }
+@media (max-width: 760px) { .pl-extras, .pl-compara { grid-template-columns: 1fr; } }

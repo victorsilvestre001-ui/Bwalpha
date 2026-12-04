@@ -27,7 +27,7 @@ function ultimoUtil(a, m) {
 
 // Obrigações de uma empresa nos meses [de, ate] (AAAA-MM), com status
 function daEmpresa(u, { de, ate, hoje = agenda.hojeSP() }) {
-  const perfil = { regime: regimeDe(u), funcionarios: !!(u.preferencias && u.preferencias.funcionarios) };
+  const perfil = { regime: regimeDe(u), funcionarios: !!(u.preferencias && u.preferencias.funcionarios), prolabore: !!(u.prolabore && u.prolabore.socios && u.prolabore.socios.length) };
   const lista = [];
   let [a, m] = de.split('-').map(Number); m -= 1;
   const [af, mf] = ate.split('-').map(Number);
@@ -87,7 +87,7 @@ function tipoDe(titulo) {
   if (/^DAS/.test(titulo)) return 'das';
   if (/Parcela/.test(titulo)) return 'parcela';
   if (/DEFIS|DASN|ECD|ECF/.test(titulo)) return 'declaracao';
-  if (/sal[aá]rio|FGTS|INSS/i.test(titulo)) return 'folha';
+  if (/sal[aá]rio|FGTS|INSS|pr[oó]-labore/i.test(titulo)) return 'folha';
   return 'federais';
 }
 

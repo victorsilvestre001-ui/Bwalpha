@@ -27,6 +27,7 @@ const SUGESTOES = [
   ['calc', 'PGDAS zerado', 'Entregar o PGDAS-D sem movimento da '],
   ['calc', 'Gerar DAS', 'Gerar a guia do DAS de '],
   ['check', 'Certidões', 'Pedir as certidões da '],
+  ['pessoas', 'Pró-labore', 'Pró-labore com 2 salários mínimos para cada sócio da '],
   ['busca', 'Prazos', 'O que está atrasado ou vence esta semana?'],
 ];
 

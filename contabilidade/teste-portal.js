@@ -1233,6 +1233,103 @@ const notas = require('./portal/notas');
     console.log('ok assistente (chat)');
   }
 
+  // Pró-labore: cálculo, Fator R no DAS, prazos, cadastro e Assistente
+  {
+    const pl = require('./portal/prolabore');
+    const apu = require('./portal/apuracao');
+    const db = require('./portal/db');
+    const V = pl.valoresDe(2026);
+    // INSS 11% até o teto; IR pela tabela com o desconto simplificado e a redução de 2026
+    let c = pl.calculaSocio(2 * V.salarioMinimo, 0, V);
+    assert.deepStrictEqual([c.bruto, c.inss, c.irrf, c.liquido], [3242, 356.62, 0, 2885.38]);
+    c = pl.calculaSocio(6000, 0, V);
+    assert.deepStrictEqual([c.inss, c.baseIr, c.irTabela, c.reducao, c.irrf], [660, 5340, 559.77, 179.75, 380.02]);
+    c = pl.calculaSocio(12000, 2, V);
+    assert.strictEqual(c.inss, 932.31, 'INSS limitado ao teto');
+    assert.strictEqual(c.simplificado, false, 'INSS + dependentes vence o simplificado');
+    assert.strictEqual(pl.valoresDe(2031).desatualizado, true);
+    // Empresa de TI no Simples (sujeita ao Fator R), 2 sócios da Receita
+    const u0 = db.insere('usuarios', { nome: 'TI TESTE', cnpj: '45723174000110', gerenciado: true, alertas: [], empresa: { razaoSocial: 'TI TESTE LTDA', cnae: '6201501', simples: true, mei: false, abertura: '2020-01-10', socios: [{ nome: 'ANA LIMA', qualificacao: 'Sócio-Administrador' }, { nome: 'BRUNO LIMA', qualificacao: 'Sócio' }] } });
+    const bPl = `/api/admin/portal/escritorio/empresas/${u0.id}/prolabore`;
+    r = await req('GET', bPl, null, admin);
+    assert.strictEqual(r.json.config, null);
+    assert.deepStrictEqual(r.json.sociosReceita.map((x) => x.nome), ['ANA LIMA', 'BRUNO LIMA']);
+    assert.strictEqual((await req('POST', `${bPl}/simular`, { socios: [{ nome: '' }] }, admin)).status, 400);
+    r = await req('POST', `${bPl}/simular`, { socios: [{ nome: 'ANA LIMA', salariosMinimos: 2 }], rbt12: 300000 }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    let fr = r.json.calculo.fatorR;
+    assert.deepStrictEqual([fr.anexo, fr.fator, r.json.calculo.empresa.cpp], ['V', 0.1297, 0], 'Simples (anexo III/V): sem INSS patronal');
+    assert.strictEqual(fr.minimo.totalMensal, 7000);
+    assert.ok(fr.economiaMes > 0 && fr.dasV > fr.dasIII);
+    // Salva com 5 SM: o DAS dos serviços passa a usar o Fator R
+    r = await req('PUT', bPl, { socios: [{ nome: 'ANA LIMA', salariosMinimos: 5, dependentes: 1 }] }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    let u = db.acha('usuarios', (x) => x.id === u0.id);
+    assert.strictEqual(u.prolabore.socios[0].salariosMinimos, 5);
+    const meses = {};
+    for (let m = 1; m <= 12; m++) meses[`2025-${String(m).padStart(2, '0')}`] = { servicos: 25000, mercadorias: 0, transporte: 0, notas: [] };
+    meses['2026-01'] = { servicos: 25000, mercadorias: 0, transporte: 0, notas: [] };
+    let calc = apu.calcula(u, '2026-01', meses);
+    assert.strictEqual(calc.rbt12, 300000);
+    assert.strictEqual(calc.partes[0].anexo, 'III', '5 SM × 12 = 97.260 ÷ 300.000 = 32%');
+    assert.ok(calc.fatorR && calc.fatorR.fator > 0.28 && calc.avisos.some((a) => /Fator R/.test(a)));
+    db.atualiza('usuarios', u.id, { prolabore: { ...u.prolabore, socios: [{ nome: 'ANA LIMA', salariosMinimos: 2, dependentes: 0 }] } });
+    u = db.acha('usuarios', (x) => x.id === u0.id);
+    assert.strictEqual(apu.calcula(u, '2026-01', meses).partes[0].anexo, 'V');
+    assert.strictEqual(apu.calcula(u, '2026-01', meses, { anexos: { servicos: 'III' } }).partes[0].anexo, 'III', 'o contador ainda pode forçar o anexo');
+    db.atualiza('usuarios', u.id, { prolabore: { ...u.prolabore, inicio: '2025-10' } });
+    u = db.acha('usuarios', (x) => x.id === u0.id);
+    assert.strictEqual(apu.calcula(u, '2026-01', meses).fatorR.folha12, 9726, 'só os meses desde o início do pró-labore');
+    // Sem pró-labore, o DAS segue o anexo padrão (III)
+    assert.strictEqual(apu.calcula({ ...u, prolabore: null }, '2026-01', meses).partes[0].anexo, 'III');
+    // Prazos: eSocial (dia 15) e DCTFWeb (dia 20) entram na agenda da empresa
+    r = await req('GET', `/api/admin/portal/escritorio/empresas/${u0.id}/obrigacoes?de=2026-12&ate=2026-12`, null, admin);
+    assert.ok(r.json.itens.some((x) => /INSS e IRRF do pró-labore/.test(x.titulo)) && r.json.itens.some((x) => /eSocial do pró-labore/.test(x.titulo)), JSON.stringify(r.json.itens.map((x) => x.titulo)));
+    assert.strictEqual((await req('DELETE', bPl, null, admin)).status, 200);
+    assert.strictEqual(db.acha('usuarios', (x) => x.id === u0.id).prolabore, null);
+    // Fora do Simples: 20% de INSS patronal; cadastro já com pró-labore para o sócio administrador
+    const jaTinha = db.acha('usuarios', (x) => x.cnpj === '11222333000181');
+    if (jaTinha) db.atualiza('usuarios', jaTinha.id, { cnpj: '00000000000000' });
+    r = await req('POST', '/api/admin/portal/empresas', { cnpj: '11.222.333/0001-81', prolabore: { salariosMinimos: 3 } }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.deepStrictEqual(r.json.prolabore.config.socios.map((x) => [x.nome, x.salariosMinimos]), [['JOAO DA SILVA', 3]]);
+    assert.strictEqual(r.json.prolabore.calculo.empresa.cpp, 972.6, '20% de 4.863');
+    assert.strictEqual(r.json.prolabore.calculo.fatorR, null);
+    const idPad = r.json.usuario.id;
+    // Assistente: calcular_prolabore roda direto; definir_prolabore mostra cartão e só salva no sim
+    const chat = require('./portal/chat');
+    const roteiro = [];
+    const pedidos = [];
+    chat._setCliente({ beta: { messages: { stream(p) {
+      pedidos.push(JSON.parse(JSON.stringify(p)));
+      const final = roteiro.shift()();
+      return { async *[Symbol.asyncIterator]() {}, finalMessage: async () => final };
+    } } } });
+    const sse = async (url, body) => {
+      const t = await (await fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...admin }, body: JSON.stringify(body) })).text();
+      return t.split('\n\n').filter((p) => p.startsWith('data: ')).map((p) => JSON.parse(p.slice(6)));
+    };
+    roteiro.push(() => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'p1', name: 'calcular_prolabore', input: { empresa_id: u0.id, salarios_minimos: 2, rbt12: 300000 } }] }));
+    roteiro.push(() => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'p2', name: 'definir_prolabore', input: { empresa_id: u0.id, salarios_minimos: 3 } }] }));
+    let ev = await sse('/api/admin/portal/escritorio/assistente/mensagem', { texto: 'Pró-labore da TI com 2 salários mínimos' });
+    const conv = ev.find((e) => e.fim).conversa;
+    const ultimaMsg = pedidos[1].messages[pedidos[1].messages.length - 1];
+    const dadosCalc = JSON.parse(ultimaMsg.content.find((b) => b.tool_use_id === 'p1').content);
+    assert.deepStrictEqual([dadosCalc.socios[0].nome, dadosCalc.socios[0].bruto, dadosCalc.fator_r.anexo], ['ANA LIMA', 3242, 'V']);
+    const card = ev.find((e) => e.cartoes).cartoes[0];
+    assert.ok(/pró-labore/i.test(card.titulo) && card.linhas.some((l) => /ANA LIMA/.test(l[0]) && /3 SM/.test(l[1])), JSON.stringify(card));
+    assert.ok(!db.acha('usuarios', (x) => x.id === u0.id).prolabore, 'nada salvo antes do sim');
+    roteiro.push(() => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Salvo.' }] }));
+    ev = await sse(`/api/admin/portal/escritorio/assistente/${conv.id}/confirmar`, { decisoes: { p2: true } });
+    assert.ok(ev.some((e) => e.acao && e.acao.ok && /Pró-labore salvo/.test(e.acao.texto)), JSON.stringify(ev));
+    assert.strictEqual(db.acha('usuarios', (x) => x.id === u0.id).prolabore.socios[0].salariosMinimos, 3);
+    assert.strictEqual(roteiro.length, 0);
+    chat._setCliente(null);
+    db.remove('usuarios', (x) => x.id === u0.id || x.id === idPad);
+    if (jaTinha) db.atualiza('usuarios', jaTinha.id, { cnpj: '11222333000181' });
+    console.log('ok pró-labore');
+  }
+
   // Login e saída
   await req('POST', '/api/portal/sair');
   assert.strictEqual((await req('GET', '/api/portal/eu')).status, 401);

@@ -13,6 +13,7 @@ const analises = require('./analises');
 const certificado = require('./certificado');
 const captura = require('./captura');
 const apuracao = require('./apuracao');
+const prolabore = require('./prolabore');
 const nacional = require('./nfse-nacional');
 const integra = require('./integra');
 const servicos = require('./servicos');
@@ -697,7 +698,23 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     }
     // Já traz os códigos de emissão (município IBGE, código do serviço pelo CNAE e alíquota do Simples)
     const r = await preencheFiscal(u).catch(() => ({ usuario: u, preenchidos: [] }));
-    res.json({ usuario: auth.publico(r.usuario), preenchidos: r.preenchidos, servico: r.servico || null });
+    // Pró-labore já no cadastro: "N salários mínimos" para os sócios administradores da Receita (ou a lista enviada)
+    let pl = null;
+    const pedido = req.body.prolabore;
+    if (pedido && typeof pedido === 'object' && !(r.usuario.empresa && r.usuario.empresa.mei)) {
+      const daReceita = (r.usuario.empresa && r.usuario.empresa.socios) || [];
+      const adms = daReceita.filter((s) => /administrador/i.test(s.qualificacao || ''));
+      const socios = Array.isArray(pedido.socios) && pedido.socios.length ? pedido.socios
+        : (adms.length ? adms : daReceita).map((s) => ({ nome: s.nome, salariosMinimos: pedido.salariosMinimos, valor: pedido.valor, dependentes: 0 }));
+      const { erros, config } = prolabore.normaliza({ ...pedido, socios });
+      if (erros.length) pl = { erro: erros.join(' ') };
+      else {
+        const salvo = { ...config, atualizadoEm: new Date().toISOString(), por: req.acesso && req.acesso.usuario ? req.acesso.usuario.nome : 'Escritório' };
+        r.usuario = db.atualiza('usuarios', u.id, { prolabore: salvo });
+        pl = { config: salvo, calculo: calculoProlabore(r.usuario, salvo) };
+      }
+    }
+    res.json({ usuario: auth.publico(r.usuario), preenchidos: r.preenchidos, servico: r.servico || null, ...(pl ? { prolabore: pl } : {}) });
   });
   const empresaDe = (req, res) => {
     const u = db.acha('usuarios', (x) => x.id === req.params.id);
@@ -1164,6 +1181,54 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const whatsapp = await avisos.guia(atual, { descricao: `parcela ${parcela.split('-').reverse().join('/')} do parcelamento`, valor: guia.valor, vencimento: guia.vencimento, link: guia.pdf, chave: `parc-${u.id}-${parcela}` });
     return { guia, whatsapp };
   }
+  // ---------- Pró-labore dos sócios: INSS, IRRF, custo e Fator R ----------
+  function calculoProlabore(u, config, rbt12Informado) {
+    let rbt12 = 0;
+    if (rbt12Informado != null && rbt12Informado !== '' && Number(rbt12Informado) >= 0) rbt12 = Number(rbt12Informado);
+    else if (doSimples(u)) { try { const m = apuracao.painel(u, { quantas: 1 })[0]; if (m) rbt12 = m.rbt12; } catch { /* sem faturamento */ } }
+    // Anexo sem o Fator R (o Fator R é justamente o que o cálculo decide)
+    const anexoServicos = apuracao.anexosDa(u).servicos;
+    return prolabore.calcula(u, config, { rbt12, anexoServicos, ano: Number(require('./agenda').hojeSP().slice(0, 4)) });
+  }
+  async function sociosDa(u) {
+    if (u.empresa && Array.isArray(u.empresa.socios)) return u.empresa.socios;
+    try {
+      const emp = await buscaEmpresa(u.cnpj);
+      if (emp && Array.isArray(emp.socios)) { db.atualiza('usuarios', u.id, { empresa: { ...(u.empresa || {}), socios: emp.socios } }); return emp.socios; }
+    } catch { /* sem a lista da Receita */ }
+    return [];
+  }
+  const tela = (u, config) => (config ? calculoProlabore(u, config) : null);
+  admin.get('/escritorio/empresas/:id/prolabore', async (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    const socios = await sociosDa(u);
+    const ano = Number(require('./agenda').hojeSP().slice(0, 4));
+    res.json({ config: u.prolabore || null, sociosReceita: socios, calculo: tela(u, u.prolabore), valores: prolabore.valoresDe(ano), mei: !!(u.empresa && u.empresa.mei) });
+  });
+  admin.post('/escritorio/empresas/:id/prolabore/simular', express.json(), (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    const { erros, config } = prolabore.normaliza(req.body || {});
+    if (erros.length) return res.status(400).json({ erro: erros.join(' ') });
+    res.json({ calculo: calculoProlabore(u, config, req.body.rbt12) });
+  });
+  admin.put('/escritorio/empresas/:id/prolabore', express.json(), (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    if (u.empresa && u.empresa.mei) return res.status(400).json({ erro: 'Empresa MEI não tem pró-labore.' });
+    const { erros, config } = prolabore.normaliza(req.body || {});
+    if (erros.length) return res.status(400).json({ erro: erros.join(' ') });
+    const salvo = { ...config, inicio: config.inicio || (u.prolabore && u.prolabore.inicio) || null, atualizadoEm: new Date().toISOString(), por: req.acesso && req.acesso.usuario ? req.acesso.usuario.nome : 'Escritório' };
+    const nu = db.atualiza('usuarios', u.id, { prolabore: salvo });
+    res.json({ config: salvo, calculo: tela(nu, salvo) });
+  });
+  admin.delete('/escritorio/empresas/:id/prolabore', (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    db.atualiza('usuarios', u.id, { prolabore: null });
+    res.json({ ok: true });
+  });
   admin.get('/escritorio/empresas/:id/parcelamentos', async (req, res) => {
     const u = empresaDe(req, res);
     if (!u) return;
@@ -1695,7 +1760,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     try { emp = await buscaEmpresa(cnpj); } catch { /* cadastra só com o CNPJ */ }
     return db.insere('usuarios', {
       nome: nome || (emp && (emp.nomeFantasia || emp.razaoSocial)) || cnpj, cnpj, gerenciado: true, telefone, alertas: [],
-      empresa: emp ? { razaoSocial: emp.razaoSocial, nomeFantasia: emp.nomeFantasia, regime: emp.regime, situacao: emp.situacao, municipio: emp.municipio, uf: emp.uf, cnae: emp.cnae, atividade: emp.atividade, simples: emp.simples, mei: emp.mei, abertura: emp.abertura } : null,
+      empresa: emp ? { razaoSocial: emp.razaoSocial, nomeFantasia: emp.nomeFantasia, regime: emp.regime, situacao: emp.situacao, municipio: emp.municipio, uf: emp.uf, cnae: emp.cnae, atividade: emp.atividade, simples: emp.simples, mei: emp.mei, abertura: emp.abertura, socios: Array.isArray(emp.socios) ? emp.socios : [] } : null,
     });
   }
 

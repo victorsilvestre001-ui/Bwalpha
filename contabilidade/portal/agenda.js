@@ -71,6 +71,10 @@ function doMes(a, m, perfil) {
     if (m === 5) add(ultimoUtil(a, 5), 'ECD (escrituração contábil digital)', 'Entrega anual.');
     if (m === 6) add(ultimoUtil(a, 6), 'ECF (escrituração contábil fiscal)', 'Entrega anual.');
   }
+  if (perfil.prolabore && !perfil.funcionarios && perfil.regime !== 'mei') {
+    add(ajusta(dataUTC(a, m, 15), -1), 'eSocial do pró-labore', 'Remuneração e pagamento dos sócios (S-1200 e S-1210) do mês anterior.');
+    add(ajusta(dataUTC(a, m, 20), -1), 'INSS e IRRF do pró-labore (DCTFWeb)', 'Guia do INSS e do IR descontados do pró-labore dos sócios.');
+  }
   if (perfil.funcionarios) {
     add(quintoUtil(a, m), 'Pagamento dos salários', 'Prazo legal: até o 5º dia útil.');
     add(ajusta(dataUTC(a, m, 20), -1), 'FGTS Digital', 'Guia do FGTS da folha do mês anterior.');

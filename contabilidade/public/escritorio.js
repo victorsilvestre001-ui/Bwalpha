@@ -363,10 +363,19 @@ async function cadastraEmpresa() {
     titulo: 'Cadastrar empresa',
     sub: 'Os dados (razão social, endereço, regime) vêm da Receita pelo CNPJ.',
     corpo: `<label class="campo"><span>CNPJ da empresa</span><input id="dCnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autofocus></label>
-            <label class="campo"><span>WhatsApp do cliente (opcional)</span><input id="dTel" placeholder="(11) 99999-9999"></label>`,
-    botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Cadastrar', classe: 'primario', acao: async (d) => api('/empresas', { body: { cnpj: $('#dCnpj', d).value, telefone: $('#dTel', d).value } }) }],
+            <label class="campo"><span>WhatsApp do cliente (opcional)</span><input id="dTel" placeholder="(11) 99999-9999"></label>
+            <label class="campo"><span>Pró-labore de cada sócio administrador, em salários mínimos (opcional)</span><input id="dPl" inputmode="decimal" placeholder="Ex.: 2"></label>`,
+    botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Cadastrar', classe: 'primario', acao: async (d) => {
+      const pl = Number(String($('#dPl', d).value || '').replace(',', '.'));
+      return api('/empresas', { body: { cnpj: $('#dCnpj', d).value, telefone: $('#dTel', d).value, ...(pl > 0 ? { prolabore: { salariosMinimos: pl } } : {}) } });
+    } }],
   });
-  if (r && r.usuario) { aviso(r.preenchidos && r.preenchidos.length ? `Empresa cadastrada com ${r.preenchidos.join(', ')} preenchidos. Confira na Configuração.` : 'Empresa cadastrada.'); location.hash = `#/empresa/${r.usuario.id}/config`; }
+  if (r && r.usuario) {
+    const pl = r.prolabore;
+    if (pl && pl.erro) aviso(`Empresa cadastrada, mas o pró-labore não foi salvo: ${esc(pl.erro)}`, 'erro');
+    else aviso(`Empresa cadastrada${r.preenchidos && r.preenchidos.length ? ` com ${r.preenchidos.join(', ')} preenchidos` : ''}${pl ? `. Pró-labore: ${brl(pl.calculo.empresa.proLabore)} por mês, guia do INSS ${brl(pl.calculo.empresa.guiaInss)}` : ''}.`);
+    location.hash = pl && !pl.erro ? `#/empresa/${r.usuario.id}/prolabore` : `#/empresa/${r.usuario.id}/config`;
+  }
 }
 
 // ---------- Empresa ----------
@@ -374,15 +383,16 @@ async function cadastraEmpresa() {
 const GRUPOS_ABA = [
   ['geral', 'Visão geral', 'predio', ['geral']],
   ['notas', 'Notas e cupons', 'nota', ['notas', 'vendas']],
-  ['das', 'Impostos', 'calc', ['das', 'obrigacoes']],
+  ['das', 'Impostos', 'calc', ['das', 'prolabore', 'obrigacoes']],
   ['clientes', 'Clientes', 'pessoas', ['clientes']],
   ['config', 'Configurações', 'engr', ['config']],
 ];
 const SUBABAS = {
   notas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
   vendas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
-  das: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
-  obrigacoes: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
+  das: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
+  prolabore: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
+  obrigacoes: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore'], ['obrigacoes', 'Prazos e situação fiscal']],
 };
 async function telaEmpresa(id, aba) {
   const el = $('#conteudo');
@@ -412,7 +422,7 @@ async function telaEmpresa(id, aba) {
     </nav>
     ${SUBABAS[aba] ? `<nav class="seg" aria-label="Escolha">${SUBABAS[aba].map(([a, t]) => `<a href="#/empresa/${id}/${a}" class="${a === aba ? 'ativo' : ''}">${t}</a>`).join('')}</nav>` : ''}
     <section id="abaCorpo"></section>`;
-  ({ geral: abaGeral, notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
+  ({ geral: abaGeral, notas: abaNotas, vendas: abaVendas, clientes: abaClientes, das: abaDas, prolabore: abaProlabore, obrigacoes: abaObrigacoes, config: abaConfig })[aba]?.(d);
 }
 
 // Visão geral: o mês da empresa, as últimas notas e os próximos prazos

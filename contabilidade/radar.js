@@ -124,4 +124,4 @@ function radar(emp) {
   return achados;
 }
 
-module.exports = { radar, OPORTUNIDADES };
+module.exports = { radar, OPORTUNIDADES, FATOR_R };

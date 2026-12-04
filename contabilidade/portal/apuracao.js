@@ -7,6 +7,7 @@ const db = require('./db');
 const captura = require('./captura');
 const { vencimentoDas, hojeSP } = require('./agenda');
 const { aliquotaEfetiva, REGRAS } = require('../public/tributos');
+const prolabore = require('./prolabore');
 
 const raiz = (c) => String(c || '').replace(/\D/g, '').slice(0, 8);
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -91,6 +92,10 @@ function calcula(u, comp, meses, ajuste = {}) {
   const anexos = { ...anexosDa(u), ...(ajuste.anexos || {}) };
   const m = meses[comp] || { servicos: 0, mercadorias: 0, transporte: 0, notas: [] };
   const rb = ajuste.rbt12 != null ? { valor: Number(ajuste.rbt12), regra: 'Informado pelo contador' } : rbt12(comp, meses, u.empresa && u.empresa.abertura);
+  // Fator R: com pró-labore cadastrado e atividade sujeita, o anexo dos serviços (III ou V) sai da folha
+  const fr = prolabore.fatorDaApuracao(u, comp, rb, anexos.servicos);
+  const anexoManual = (u.fiscal && u.fiscal.anexos && u.fiscal.anexos.servicos) || (ajuste.anexos && ajuste.anexos.servicos);
+  if (fr && !anexoManual) anexos.servicos = fr.anexo;
   const partes = ['servicos', 'mercadorias', 'transporte'].map((tipo) => {
     const receita = r2(m[tipo] + Number((ajuste.extra || {})[tipo] || 0));
     const al = aliquota(anexos[tipo], rb.valor);
@@ -101,11 +106,12 @@ function calcula(u, comp, meses, ajuste = {}) {
   if (rb.valor > REGRAS.simples.sublimiteIcmsIss) avisos.push('RBT12 acima do sublimite de R$ 3,6 milhões: ICMS e ISS passam a ser pagos fora do DAS.');
   if (!u.empresa || !u.empresa.abertura) avisos.push('Data de abertura desconhecida: confira o RBT12.');
   if (rb.incompleto) avisos.push('Há meses dos últimos 12 sem notas baixadas: confira o RBT12 com o extrato do PGDAS-D.');
+  if (fr && !anexoManual && partes.some((p) => p.tipo === 'servicos')) avisos.push(`Fator R de ${(fr.fator * 100).toFixed(1).replace('.', ',')}% (folha de 12 meses ÷ RBT12, pelo pró-labore cadastrado): serviços no Anexo ${fr.anexo}.`);
   if (partes.some((p) => p.tipo === 'servicos')) avisos.push('Confira se algum tomador reteve o ISS: essa receita é declarada "com retenção" e o DAS diminui.');
   return {
     competencia: comp, receita, partes, rbt12: r2(rb.valor), regraRbt12: rb.regra,
     valor: r2(partes.reduce((t, p) => t + p.valor, 0)), vencimento: vencimentoDas(comp),
-    notas: m.notas, avisos, semMovimento: receita === 0,
+    notas: m.notas, avisos, semMovimento: receita === 0, fatorR: fr && !anexoManual ? fr : null,
   };
 }
 
