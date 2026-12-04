@@ -438,11 +438,14 @@ function rotas({ assistente }) {
       for await (const ev of motor()(c, api)) envia(ev);
     } catch (err) {
       const A = assistente.Anthropic;
-      console.error('[chat]', err instanceof A.APIError ? `${err.status} ${err.message}` : err.message);
+      // Nunca grava a chave no log: só a 1ª linha, com qualquer sk-ant-… escondido
+      const seguro = String(err.message || '').split('\n')[0].replace(/sk-ant-[\w-]+/g, 'sk-ant-***').slice(0, 200);
+      console.error('[chat]', err instanceof A.APIError ? `${err.status} ${seguro}` : seguro);
+      const chaveRuim = /Headers\.append|invalid header/i.test(String(err.message));
       // Não deixa a conversa pela metade: volta ao ponto antes deste pedido se a IA falhou no meio
       if (c.mensagens.length > tamanho && c.mensagens[c.mensagens.length - 1].role === 'assistant' && c.mensagens[c.mensagens.length - 1].content.some((b) => b.type === 'tool_use') && !c.pendente) c.mensagens.pop();
       const ocupado = err instanceof A.RateLimitError || (err instanceof A.APIError && err.status >= 500);
-      envia({ erro: ocupado ? 'A IA está muito ocupada agora. Tente de novo em instantes.' : err instanceof A.AuthenticationError ? 'A chave da IA (ANTHROPIC_API_KEY) não foi aceita. Confira no Railway.' : 'Não consegui responder agora. Tente de novo.' });
+      envia({ erro: ocupado ? 'A IA está muito ocupada agora. Tente de novo em instantes.' : err instanceof A.AuthenticationError || chaveRuim ? 'A chave da IA (ANTHROPIC_API_KEY) no Railway não foi aceita: cole só a chave (começa com sk-ant-), sem mais nada.' : 'Não consegui responder agora. Tente de novo.' });
     } finally {
       gravaConversa(c);
       ocupadas.delete(c.id);
