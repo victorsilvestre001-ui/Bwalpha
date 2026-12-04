@@ -357,7 +357,7 @@ async function telaEmpresas() {
       await dialogo({
         titulo: 'Códigos preenchidos',
         sub: `${r.preenchidas} empresa(s) atualizada(s) pela atividade (CNAE) da Receita.`,
-        corpo: sem.length ? `<p>Sem código de serviço (atividade de comércio ou indústria, que vende por NF-e/NFC-e). Se alguma também presta serviço, escolha o código na Configuração dela:</p><ul class="lista-simples">${sem.map((x) => `<li><a href="#/empresa/${x.id}/config">${esc(x.nome)}</a> <small class="suave">${esc(x.cnae)} · ${esc(x.atividade)}</small></li>`).join('')}</ul>` : '<p>Todas as empresas já têm município e código do serviço.</p>',
+        corpo: sem.length ? `<p>Sem código de serviço (atividade de comércio ou indústria, que vende por NF-e/NFC-e). Se alguma também presta serviço, escolha o código na Configuração dela:</p><ul class="lista-dlg">${sem.map((x) => `<li><a href="#/empresa/${x.id}/config">${esc(x.nome)}</a> <small class="suave">${esc(x.cnae)} · ${esc(x.atividade)}</small></li>`).join('')}</ul>` : '<p>Todas as empresas já têm município e código do serviço.</p>',
         botoes: [{ texto: 'Fechar', classe: 'primario', valor: true }],
       });
       telaEmpresas();
@@ -397,18 +397,19 @@ async function cadastraEmpresa() {
 // ---------- Empresa ----------
 // Abas agrupadas: Notas e cupons (serviço + venda) e Impostos (DAS + prazos e situação fiscal)
 const GRUPOS_ABA = [
-  ['geral', 'Visão geral', 'predio', ['geral']],
+  ['geral', 'Visão geral', 'predio', ['geral', 'prolabore']],
   ['notas', 'Notas e cupons', 'nota', ['notas', 'vendas']],
-  ['das', 'Impostos', 'calc', ['das', 'prolabore', 'obrigacoes']],
+  ['das', 'Impostos', 'calc', ['das', 'obrigacoes']],
   ['clientes', 'Clientes', 'pessoas', ['clientes']],
   ['config', 'Configurações', 'engr', ['config']],
 ];
 const SUBABAS = {
   notas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
   vendas: [['notas', 'Notas de serviço'], ['vendas', 'Vendas e cupons']],
-  das: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
-  prolabore: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
-  obrigacoes: [['das', 'PGDAS-D e DAS'], ['prolabore', 'Pró-labore e funcionários'], ['obrigacoes', 'Prazos e situação fiscal']],
+  das: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
+  obrigacoes: [['das', 'PGDAS-D e DAS'], ['obrigacoes', 'Prazos e situação fiscal']],
+  geral: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários']],
+  prolabore: [['geral', 'Resumo'], ['prolabore', 'Pró-labore e funcionários']],
 };
 async function telaEmpresa(id, aba) {
   const el = $('#conteudo');
@@ -446,7 +447,7 @@ async function abaGeral(d) {
   const e = d.empresa;
   const el = $('#abaCorpo');
   const sf = e.situacaoFiscal;
-  const [v, o] = await Promise.all([api(`/escritorio/empresas/${e.id}/vendas`).catch(() => null), api(`/escritorio/empresas/${e.id}/obrigacoes`).catch(() => null)]);
+  const [v, o, pl] = await Promise.all([api(`/escritorio/empresas/${e.id}/vendas`).catch(() => null), api(`/escritorio/empresas/${e.id}/obrigacoes`).catch(() => null), e.regime === 'MEI' ? null : api(`/escritorio/empresas/${e.id}/prolabore`).catch(() => null)]);
   const ultimas = [
     ...d.notas.map((n) => ({ em: n.enviadaEm || n.criadoEm, titulo: `${n.numero ? `NFS-e nº ${n.numero}` : 'NFS-e'} · ${n.tomador ? n.tomador.nome : ''}`, valor: n.valor, status: n.status, link: `#/empresa/${e.id}/notas` })),
     ...(v ? v.vendas.filter((x) => x.ambiente === 'producao').map((x) => ({ em: x.criadoEm, titulo: `${x.modelo === 'nfe' ? 'NF-e' : 'Cupom'}${x.numero ? ` nº ${x.numero}` : ''} · ${(x.destinatario && x.destinatario.nome) || 'Consumidor'}`, valor: x.total, status: x.status, link: `#/empresa/${e.id}/vendas` })) : []),
@@ -469,7 +470,31 @@ async function abaGeral(d) {
         <div class="card-topo"><h2 id="tPrazos">Próximos prazos</h2><a href="#/empresa/${e.id}/obrigacoes">Calendário</a></div>
         ${prazos.length ? `<ul class="lista-simples">${prazos.map((x) => `<li><a href="#/empresa/${e.id}/${x.tipo === 'das' ? 'das' : 'obrigacoes'}"><span class="dia ${x.status === 'atrasada' ? 'atrasado' : ''}"><b>${x.data.slice(8, 10)}</b><small>${MES[+x.data.slice(5, 7) - 1]}</small></span><span class="txt"><b>${esc(x.titulo)}</b><small>${esc(x.detalhe || '')}</small></span><span class="chip ${ST_OBR[x.status][0]}">${ST_OBR[x.status][1]}</span></a></li>`).join('')}</ul>` : `<p class="tudo-certo">${icone('check')} Nada pendente.</p>`}
       </section>
-    </div>`;
+    </div>
+    ${pl ? cardFolha(e, pl) : ''}`;
+}
+
+// Resumo do pró-labore e dos funcionários na Visão geral, com atalho para mexer
+function cardFolha(e, pl) {
+  const c = pl.calculo;
+  const ir = `#/empresa/${e.id}/prolabore`;
+  if (!c) return `<section class="card folha-resumo" aria-labelledby="tFolha"><div class="card-topo"><h2 id="tFolha">Pró-labore e funcionários</h2></div><p class="suave">Nada cadastrado ainda. Diga quantos salários mínimos os sócios retiram e quem são os funcionários: o painel calcula INSS, IRRF, FGTS, custo e o Fator R.</p><a class="btn primario" href="${ir}">${icone('mais')} Cadastrar pró-labore e funcionários</a></section>`;
+  const em = c.empresa;
+  const fr = c.fatorR && c.fatorR.sujeito && c.fatorR.fator != null ? c.fatorR : null;
+  const pessoas = [...c.socios.map((x) => [x.nome, `Sócio · ${x.salariosMinimos != null ? `${String(x.salariosMinimos).replace('.', ',')} SM` : 'valor fixo'}`, x.bruto, x.liquido]), ...(c.empregados || []).map((x) => [x.nome, 'Funcionário', x.salario, x.liquido])];
+  return `
+    <section class="card folha-resumo" aria-labelledby="tFolha">
+      <div class="card-topo"><h2 id="tFolha">Pró-labore e funcionários</h2><a class="btn" href="${ir}">Editar</a></div>
+      <div class="folha-nums">
+        <div><span>Folha do mês</span><b>${brl(em.proLabore + em.salarios)}</b><small>${c.socios.length} sócio(s) · ${(c.empregados || []).length} funcionário(s)</small></div>
+        <div><span>Guia do INSS</span><b>${brl(em.guiaInss)}</b><small>DCTFWeb, dia 20</small></div>
+        <div><span>${em.fgts ? 'FGTS + IRRF' : 'IRRF'}</span><b>${brl(em.fgts + em.irrf)}</b><small>${em.fgts ? `FGTS ${brl(em.fgts)}` : 'retido na fonte'}</small></div>
+        <div><span>Custo da empresa</span><b>${brl(em.custoMensal)}</b><small>por mês</small></div>
+        ${fr ? `<div><span>Fator R</span><b>${pct(fr.fator)}</b><small><span class="chip ${fr.anexo === 'III' ? 'ok' : 'atencao'}">Anexo ${fr.anexo}</span></small></div>` : ''}
+      </div>
+      <ul class="lista-simples folha-pessoas">${pessoas.map(([n, t, b, l]) => `<li><a href="${ir}"><span class="txt"><b>${esc(n)}</b><small>${t}</small></span><span class="txt num"><b>${brl(b)}</b><small>líquido ${brl(l)}</small></span></a></li>`).join('')}</ul>
+      ${fr && fr.anexo === 'V' ? `<p class="msg atencao">Fator R abaixo de 28%: com ${String(fr.minimo.salariosMinimosPorSocio).replace('.', ',')} SM por sócio a empresa vai para o Anexo III. <a href="${ir}">Ver</a></p>` : ''}
+    </section>`;
 }
 
 // ----- Vendas: NF-e (venda) e NFC-e (cupom) pela Focus -----
