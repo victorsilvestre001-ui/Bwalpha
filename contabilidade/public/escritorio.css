@@ -464,3 +464,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .pl-nota { font-size: .84rem; margin: 6px 0 12px; }
 .pl-acoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 24px; }
 @media (max-width: 760px) { .pl-extras, .pl-compara { grid-template-columns: 1fr; } }
+
+.acoes-cab { display: flex; gap: 10px; flex-wrap: wrap; }
+.lista-simples { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }

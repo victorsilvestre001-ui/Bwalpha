@@ -174,7 +174,8 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
       f.emissao = body.emissao;
     }
     if (f.codigoMunicipio.length !== 7) return res.status(400).json({ erro: 'O código do município (IBGE) tem 7 dígitos.' });
-    if (f.codigoServico.length !== 6) return res.status(400).json({ erro: 'O código de tributação nacional do serviço tem 6 dígitos (ex.: 010701).' });
+    // Comércio que só vende (NF-e/NFC-e) não tem código de serviço: só confere quando foi preenchido
+    if (f.codigoServico && f.codigoServico.length !== 6) return res.status(400).json({ erro: 'O código de tributação nacional do serviço tem 6 dígitos (ex.: 010701).' });
     const patch = { fiscal: f };
     if (body.proximoDps) patch.proximoDps = Math.max(1, Number(body.proximoDps) || 1);
     res.json({ usuario: auth.publico(db.atualiza('usuarios', u.id, patch)) });
@@ -802,6 +803,26 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const novo = db.atualiza('usuarios', u.id, patch);
     return { usuario: novo, preenchidos, servico: sug, atividade: base.atividade || '', cnae: base.cnae || '' };
   }
+  // Preenche município e código do serviço de todas as empresas que ainda não têm (pelo CNAE da Receita)
+  async function preencheCodigos({ forcar = false } = {}) {
+    const res = { preenchidas: 0, semServico: [] };
+    const recente = (p) => p && Date.now() - Date.parse(p.em) < 7 * DIA_MS;
+    for (const u of empresasEscritorio()) {
+      const f = u.fiscal || {};
+      if (u.empresa && u.empresa.mei && f.codigoServico) continue;
+      if (f.codigoServico && f.codigoMunicipio) continue;
+      if (!forcar && recente(f.preenchimento)) { if (!f.codigoServico) res.semServico.push({ id: u.id, nome: (u.empresa && u.empresa.razaoSocial) || u.nome, cnae: (u.empresa && u.empresa.cnae) || '', atividade: (u.empresa && u.empresa.atividade) || '' }); continue; }
+      try {
+        const r = await preencheFiscal(u);
+        if (r.preenchidos.length) res.preenchidas++;
+        const nf = r.usuario.fiscal || {};
+        db.atualiza('usuarios', u.id, { fiscal: { ...nf, preenchimento: { em: new Date().toISOString(), semServico: !nf.codigoServico } } });
+        if (!nf.codigoServico) res.semServico.push({ id: u.id, nome: (r.usuario.empresa && r.usuario.empresa.razaoSocial) || u.nome, cnae: r.cnae || '', atividade: r.atividade || '' });
+      } catch (err) { console.warn('[codigos]', u.id, err.message); }
+    }
+    return res;
+  }
+  admin.post('/escritorio/preencher-codigos', soGestor, async (req, res) => res.json(await preencheCodigos({ forcar: true })));
   admin.post('/escritorio/empresas/:id/preencher', async (req, res) => {
     const u = empresaDe(req, res);
     if (!u) return;
@@ -1828,7 +1849,8 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
   const DIA_MS = 24 * 60 * 60 * 1000;
   const velho = (iso, dias) => !iso || Date.now() - Date.parse(iso) > dias * DIA_MS;
   async function rotinas({ hoje = require('./agenda').hojeSP() } = {}) {
-    const feito = { situacao: 0, parcelas: 0, lembretes: 0 };
+    const feito = { situacao: 0, parcelas: 0, lembretes: 0, codigos: 0 };
+    try { feito.codigos = (await preencheCodigos()).preenchidas; } catch (err) { console.warn('[rotinas] codigos', err.message); }
     const ativo = integra.situacao().ativo;
     for (const u of empresasEscritorio()) {
       if (ativo) {

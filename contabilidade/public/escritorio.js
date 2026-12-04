@@ -323,7 +323,7 @@ async function telaEmpresas() {
   el.innerHTML = `
     <div class="cab">
       <div><h1>${EU.gestor ? 'Empresas' : 'Minhas empresas'}</h1><p>${empresas.length} empresa(s) · clique para abrir</p></div>
-      <button class="btn primario grande" id="novaEmp">${icone('mais')} Nova empresa</button>
+      <div class="acoes-cab">${EU.gestor ? `<button class="btn grande" id="preencheTodas" title="Município e código do serviço pelo CNAE, nas empresas que ainda não têm">${icone('raio')} Preencher códigos de todas</button>` : ''}<button class="btn primario grande" id="novaEmp">${icone('mais')} Nova empresa</button></div>
     </div>
     <div class="ferramentas">
       <div class="busca">${icone('busca')}<input id="buscaEmp" placeholder="Nome ou CNPJ" aria-label="Buscar empresa"></div>
@@ -347,6 +347,22 @@ async function telaEmpresas() {
   $('#buscaEmp').addEventListener('input', desenha);
   $$('[data-f]').forEach((b) => b.addEventListener('click', () => { filtroEmp = b.dataset.f; $$('[data-f]').forEach((x) => { x.classList.toggle('ativo', x === b); x.setAttribute('aria-pressed', x === b); }); desenha(); }));
   $('#novaEmp').addEventListener('click', cadastraEmpresa);
+  const bPre = $('#preencheTodas');
+  if (bPre) bPre.addEventListener('click', async () => {
+    bPre.disabled = true;
+    bPre.innerHTML = `${icone('raio')} Preenchendo…`;
+    try {
+      const r = await api('/escritorio/preencher-codigos', { method: 'POST' });
+      const sem = r.semServico || [];
+      await dialogo({
+        titulo: 'Códigos preenchidos',
+        sub: `${r.preenchidas} empresa(s) atualizada(s) pela atividade (CNAE) da Receita.`,
+        corpo: sem.length ? `<p>Sem código de serviço (atividade de comércio ou indústria, que vende por NF-e/NFC-e). Se alguma também presta serviço, escolha o código na Configuração dela:</p><ul class="lista-simples">${sem.map((x) => `<li><a href="#/empresa/${x.id}/config">${esc(x.nome)}</a> <small class="suave">${esc(x.cnae)} · ${esc(x.atividade)}</small></li>`).join('')}</ul>` : '<p>Todas as empresas já têm município e código do serviço.</p>',
+        botoes: [{ texto: 'Fechar', classe: 'primario', valor: true }],
+      });
+      telaEmpresas();
+    } catch (err) { aviso(esc(err.message), 'erro'); bPre.disabled = false; bPre.innerHTML = `${icone('raio')} Preencher códigos de todas`; }
+  });
   desenha();
 }
 
@@ -1665,7 +1681,7 @@ function abaConfig(d) {
         </div>
         <div class="form-2">
           <label class="campo"><span>Município (código IBGE)</span><input id="fMun" maxlength="7" value="${esc(f.codigoMunicipio || '')}" placeholder="Ex.: 3534401"></label>
-          <label class="campo"><span>Código do serviço (nacional)</span><input id="fServ" maxlength="60" list="listaServ" value="${esc(f.codigoServico || '')}" placeholder="Código ou palavra (ex.: manutenção)" autocomplete="off"><datalist id="listaServ"></datalist></label>
+          <label class="campo"><span>Código do serviço (nacional)</span><input id="fServ" maxlength="60" list="listaServ" value="${esc(f.codigoServico || '')}" placeholder="${f.codigoServico ? '' : 'Só se a empresa prestar serviço'}" autocomplete="off"><datalist id="listaServ"></datalist>${f.codigoServico ? '' : '<small class="suave">Atividade de comércio não tem código de serviço: as vendas saem por NF-e/NFC-e. Deixe em branco se a empresa não presta serviço.</small>'}</label>
           <label class="campo"><span>Série da DPS</span><input id="fSerie" value="${esc(f.serieDps || 900)}"></label>
           <label class="campo"><span>Próximo número</span><input id="fNum" value="${esc(e.proximoDps || 1)}"></label>
           ${e.regime === 'Simples Nacional' || e.regime === 'MEI' ? `<label class="campo"><span>Alíquota do Simples (%)</span><input id="fAliq" value="${esc(String(f.aliquotaSN || 6).replace('.', ','))}"></label>` : `

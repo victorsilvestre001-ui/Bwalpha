@@ -1312,6 +1312,18 @@ const notas = require('./portal/notas');
     assert.strictEqual(r.json.prolabore.calculo.empresa.cpp, 972.6, '20% de 4.863');
     assert.strictEqual(r.json.prolabore.calculo.fatorR, null);
     const idPad = r.json.usuario.id;
+    // Comércio/indústria sem serviço: salva a configuração sem código de serviço
+    r = await req('POST', `/api/admin/portal/assinantes/${idPad}/fiscal`, { codigoMunicipio: '3509502', codigoServico: '', whatsapp: '11999990000' }, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual((await req('POST', `/api/admin/portal/assinantes/${idPad}/fiscal`, { codigoMunicipio: '3509502', codigoServico: '0107' }, admin)).status, 400, 'código incompleto');
+    // Preencher todas: só mexe em quem não tem código; padaria (CNAE 1091) fica na lista "sem serviço"
+    const fiscaisAntes = db.lista('usuarios', (x) => x.id !== idPad).map((x) => [x.id, x.fiscal]);
+    for (const [id, f] of fiscaisAntes) db.atualiza('usuarios', id, { fiscal: { ...(f || {}), codigoMunicipio: (f && f.codigoMunicipio) || '3552205', codigoServico: (f && f.codigoServico) || '010701' } });
+    r = await req('POST', '/api/admin/portal/escritorio/preencher-codigos', null, admin);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.deepStrictEqual(r.json.semServico.map((x) => x.id), [idPad]);
+    assert.strictEqual(db.acha('usuarios', (x) => x.id === idPad).fiscal.preenchimento.semServico, true);
+    for (const [id, f] of fiscaisAntes) db.atualiza('usuarios', id, { fiscal: f });
     // Assistente: calcular_prolabore roda direto; definir_prolabore mostra cartão e só salva no sim
     const chat = require('./portal/chat');
     const roteiro = [];
