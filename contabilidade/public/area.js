@@ -523,8 +523,11 @@ async function abaCupom() {
 // Atalho de app no celular/computador: usa o convite do navegador quando houver; no iPhone, explica o caminho
 let convitePwa = null;
 window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); convitePwa = ev; const alvo = $('#cInstalar'); if (alvo) mostraInstalar(alvo); });
+// Aberto pelo app da loja (start_url com ?app=1): lembra durante a sessão para não oferecer "instalar"
+if (/[?&]app=1\b/.test(location.search)) { try { sessionStorage.setItem('kontta-app', '1'); } catch {} }
+const dentroDoApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone || (() => { try { return sessionStorage.getItem('kontta-app') === '1'; } catch { return false; } })();
 function mostraInstalar(alvo) {
-  if (!alvo || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) { if (alvo) alvo.innerHTML = ''; return; }
+  if (!alvo || dentroDoApp()) { if (alvo) alvo.innerHTML = ''; return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   if (!convitePwa && !ios) { alvo.innerHTML = ''; return; }
   alvo.innerHTML = `<div class="card aviso-app"><b>Deixe o cupom fiscal a um toque</b><span>${ios ? 'No iPhone: toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.' : 'Instale o atalho na tela do celular ou do computador do caixa.'}</span>${ios ? '' : '<button class="btn azul pequeno" id="cInstBtn">Instalar atalho</button>'}</div>`;
@@ -663,6 +666,25 @@ function abaConta() {
       const r = await api('/preferencias', { method: 'PUT', body: { resumo: $('#pResumo').checked, resumoEmail: $('#pEmail').checked, resumoWhatsapp: $('#pZap').checked, funcionarios: $('#pFunc').checked, telefone: $('#pTel').value } });
       eu.usuario = r.usuario; $('#okPref').textContent = 'Salvo ✅';
     } catch (err) { $('#okPref').textContent = err.message; }
+  });
+  if (u.dono) return;
+  $('#abaConta').insertAdjacentHTML('beforeend', `
+    <section class="card">
+      <h2>Excluir minha conta</h2>
+      <p class="sub">O acesso é bloqueado na hora e o certificado digital é apagado. O escritório apaga os demais dados; notas e documentos fiscais ficam guardados só pelo prazo que a lei exige (5 anos). <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a></p>
+      <form id="formExcluir" class="grade-form">
+        <label class="campo"><span>Confirme com a sua senha</span><input type="password" id="xSenha" required autocomplete="current-password"></label>
+        <div class="cheio"><button class="sec" style="color:var(--urgente)">Excluir minha conta</button> <span id="xMsg"></span></div>
+      </form>
+    </section>`);
+  $('#formExcluir').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!confirm('Excluir a conta? Você perde o acesso à Área do Cliente agora.')) return;
+    try {
+      await api('/excluir-conta', { method: 'POST', body: { senha: $('#xSenha').value } });
+      alert('Conta excluída. O escritório foi avisado para apagar os seus dados.');
+      location.href = '/';
+    } catch (err) { $('#xMsg').textContent = err.message; }
   });
 }
 

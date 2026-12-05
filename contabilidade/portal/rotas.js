@@ -92,6 +92,22 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
 
   r.post('/sair', (req, res) => { auth.encerraSessao(req, res); res.json({ ok: true }); });
 
+  // Pedido de exclusão da conta (exigência das lojas de aplicativo e da LGPD). Bloqueia o acesso na hora,
+  // apaga o certificado digital guardado e avisa o escritório, que apaga o resto. Notas e documentos
+  // fiscais ficam guardados só pelo prazo que a lei exige (5 anos) e depois são apagados.
+  r.post('/excluir-conta', auth.exigeLogin, (req, res) => {
+    const u = req.usuario;
+    if (auth.ehEquipe(u)) return res.status(400).json({ erro: 'Conta do escritório não pode ser excluída por aqui.' });
+    if (!auth.confereSenha(String((req.body && req.body.senha) || ''), u.senha)) return res.status(401).json({ erro: 'Senha incorreta.' });
+    try { certificado.apaga(u.id); captura.apaga(u.id); } catch { /* sem certificado guardado */ }
+    const em = new Date().toISOString();
+    db.atualiza('usuarios', u.id, { ativo: false, exclusaoPedidaEm: em, certificado: { ativo: false, desconectadoEm: em }, preferencias: { ...(u.preferencias || {}), resumo: false } });
+    const texto = `${u.nome} (${u.email}) pediu a exclusão da conta da Área do Cliente. O acesso já foi bloqueado e o certificado apagado; apague os demais dados respeitando o prazo legal dos documentos fiscais.`;
+    for (const d of db.lista('usuarios').filter((x) => auth.ehDono(x))) db.atualiza('usuarios', d.id, { alertas: [{ em, texto }, ...(d.alertas || [])].slice(0, 30) });
+    auth.encerraSessao(req, res);
+    res.json({ ok: true });
+  });
+
   r.get('/eu', auth.exigeLogin, (req, res) => res.json({ usuario: auth.publico(req.usuario), plano: planoDo(req.usuario), focusAtivo: notas.ativo(), ia: assistente.ativo(), exigeObra: obraUtil.exige(req.usuario.fiscal && req.usuario.fiscal.codigoServico) }));
   r.get('/cep/:cep', auth.exigeLogin, async (req, res) => {
     const c = await obraUtil.buscaCep(req.params.cep);

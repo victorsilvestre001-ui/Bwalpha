@@ -11,7 +11,8 @@
     "descontoPacotePct": 15,
     "corDestaque": "#26c48d",
     "fundacao": "2021",
-    "recuperacaoHonorario": "Honorário só se houver recuperação: um percentual combinado sobre o valor recuperado. Se não recuperar, não paga."
+    "recuperacaoHonorario": "Honorário só se houver recuperação: um percentual combinado sobre o valor recuperado. Se não recuperar, não paga.",
+    "carenciaMeses": 12
   },
   "servicos": {
     "abertura_empresa": {
@@ -91,7 +92,7 @@
     },
     "mensal_mei": {
       "nome": "Acompanhamento mensal MEI",
-      "valor": 149.9,
+      "valor": 79.9,
       "mensal": true,
       "itens": [
         "Guia DAS todo mês no seu WhatsApp",
@@ -102,16 +103,17 @@
     },
     "mensal_simples": {
       "nome": "Contabilidade mensal Simples Nacional",
-      "valor": 270,
+      "valor": 199,
       "mensal": true,
       "itens": [
         "Apuração do Simples (PGDAS-D) e guias",
-        "Folha de pagamento e pró-labore",
+        "Pró-labore incluso; folha de pagamento por R$ 39 por funcionário",
         "DEFIS, DCTFWeb, eSocial e FGTS Digital",
         "Balanço e relatórios para o banco",
         "Atendimento direto com o contador"
       ],
-      "destaque": true
+      "destaque": true,
+      "aberturaGratis": true
     },
     "mensal_presumido": {
       "nome": "Contabilidade mensal Lucro Presumido / Real",
@@ -123,7 +125,8 @@
         "Folha de pagamento e obrigações trabalhistas",
         "Planejamento tributário anual",
         "Reuniões de resultado com o contador"
-      ]
+      ],
+      "aberturaGratis": true
     }
   },
   "planosPortal": [

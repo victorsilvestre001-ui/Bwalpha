@@ -58,6 +58,13 @@ function aplicaConfig() {
     el.textContent = s ? brl(s.valor) : 'sob consulta';
   });
   $$('[data-se-ia]').forEach((el) => { el.hidden = !config.ia; });
+  // Abertura grátis com carência: parcela = abertura ÷ meses de carência
+  const meses = Number(config.escritorio && config.escritorio.carenciaMeses) || 12;
+  const abertura = config.servicos.abertura_empresa;
+  const parcela = abertura ? Math.round(abertura.valor / meses * 100) / 100 : 0;
+  $$('[data-carencia-meses]').forEach((el) => { el.textContent = meses; });
+  $$('[data-carencia-parcela]').forEach((el) => { el.textContent = brl(parcela); });
+  $$('[data-carencia-exemplo]').forEach((el) => { el.textContent = brl(parcela * 4); });
   $('#ano').textContent = new Date().getFullYear();
 
   $('#gradeServicos').innerHTML = SERVICOS.map((s, n) => {
@@ -77,8 +84,9 @@ function aplicaConfig() {
       <h3>${pl.titulo}</h3>
       <div class="preco">${brl(s.valor)}<small>/mês</small></div>
       <div class="desc">${pl.desc}</div>
+      ${s.aberturaGratis ? `<a class="brinde" href="#carencia">${icone('etiqueta')}<span><b>Abertura do CNPJ grátis</b> com carência de ${meses} meses</span></a>` : ''}
       <ul>${(s.itens || []).map((i) => `<li>${icone('check')}<span>${esc(i)}</span></li>`).join('')}</ul>
-      <a class="btn" target="_blank" rel="noopener" href="${linkZap(`Olá! Tenho interesse no plano ${pl.titulo} (${brl(s.valor)}/mês).`)}">Quero este plano</a>
+      <a class="btn" target="_blank" rel="noopener" href="${linkZap(`Olá! Tenho interesse no plano ${pl.titulo} (${brl(s.valor)}/mês)${s.aberturaGratis ? ' com a abertura grátis' : ''}.`)}">Quero este plano</a>
     </div>`;
   }).join('');
   observaRevela();

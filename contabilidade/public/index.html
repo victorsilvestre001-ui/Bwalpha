@@ -129,7 +129,8 @@
           <li><svg class="i"><use href="#i-check"/></svg>CNPJ, inscrição estadual e municipal e alvará</li>
           <li><svg class="i"><use href="#i-check"/></svg>Certificado digital e emissão de nota fiscal</li>
         </ul>
-        <div class="zigue-rodape"><span>a partir de <b data-preco="abertura_empresa"></b></span><a class="btn azul" data-zap="Olá! Quero abrir uma empresa." target="_blank" rel="noopener">Quero abrir minha empresa<svg class="i"><use href="#i-seta"/></svg></a></div>
+        <div class="oferta-abertura"><span class="ic"><svg class="i"><use href="#i-etiqueta"/></svg></span><span><b>Abertura grátis</b> para quem fecha a contabilidade mensal com carência de <span data-carencia-meses>12</span> meses. <a href="#carencia">Entenda como funciona</a></span></div>
+        <div class="zigue-rodape"><span>sem o plano mensal: <b data-preco="abertura_empresa"></b></span><a class="btn azul" data-zap="Olá! Quero abrir uma empresa com a abertura grátis." target="_blank" rel="noopener">Quero abrir minha empresa<svg class="i"><use href="#i-seta"/></svg></a></div>
       </div>
     </article>
 
@@ -201,6 +202,31 @@
       <p>Escolha o plano do tamanho da sua empresa. Sem taxa escondida.</p>
     </div>
     <div class="grade g3" id="gradePlanos" style="align-items:stretch"></div>
+
+    <div class="carencia revela" id="carencia">
+      <div class="carencia-topo">
+        <span class="rotulo">Abertura de CNPJ grátis</span>
+        <h3>Feche a contabilidade mensal e abra sua empresa sem pagar a abertura</h3>
+        <p>Contratando o plano <b>Simples Nacional</b> ou <b>Lucro Presumido</b> com carência de <b><span data-carencia-meses>12</span> meses</b>, você não paga os <b data-preco="abertura_empresa"></b> da abertura.</p>
+      </div>
+      <div class="carencia-passos">
+        <div><b>1</b><h4>Você assina o contrato</h4><p>Escolhe o plano mensal e assina o contrato com carência de <span data-carencia-meses>12</span> meses.</p></div>
+        <div><b>2</b><h4>Abrimos sua empresa</h4><p>Contrato social, CNPJ, inscrições e alvará por nossa conta. O honorário da abertura sai de graça.</p></div>
+        <div><b>3</b><h4>A mensalidade começa</h4><p>Você só paga a mensalidade do plano, a partir do mês em que o CNPJ fica pronto.</p></div>
+      </div>
+      <div class="carencia-explica">
+        <div>
+          <h4>O que é a carência de <span data-carencia-meses>12</span> meses?</h4>
+          <p>É o tempo mínimo que você fica com a gente. Em troca, a abertura sai de graça: o valor dela vai sendo coberto mês a mês durante a carência. Depois dos <span data-carencia-meses>12</span> meses, o contrato continua mês a mês e você cancela quando quiser, sem multa.</p>
+        </div>
+        <div>
+          <h4>E se eu precisar cancelar antes?</h4>
+          <p>Você paga só a parte da abertura que ainda não foi coberta: <b data-carencia-parcela></b> por mês que faltar para completar a carência. Exemplo: cancelou depois de 8 meses, faltam 4, então paga <b data-carencia-exemplo></b>. Não existe nenhuma outra multa.</p>
+        </div>
+      </div>
+      <p class="carencia-obs">Taxas cobradas pelos órgãos públicos (Junta Comercial, prefeitura) e o certificado digital são pagos à parte. O MEI se abre de graça pelo Portal do Empreendedor, por isso não entra nesta oferta.</p>
+      <a class="btn azul" data-zap="Olá! Quero abrir minha empresa grátis com o plano mensal (carência de 12 meses)." target="_blank" rel="noopener">Quero abrir minha empresa grátis<svg class="i"><use href="#i-seta"/></svg></a>
+    </div>
   </div>
 </section>
 
@@ -255,6 +281,7 @@
     </div>
     <div class="faq revela">
       <details><summary>Quanto tempo leva para abrir uma empresa?</summary><p>Em geral, de 5 a 15 dias úteis. O prazo depende principalmente da Junta Comercial e da prefeitura da sua cidade. Acompanhamos cada etapa e avisamos você pelo WhatsApp.</p></details>
+      <details><summary>Como funciona a abertura grátis com carência de 12 meses?</summary><p>Se você contratar a contabilidade mensal (Simples Nacional ou Lucro Presumido) com carência de <span data-carencia-meses>12</span> meses, não paga o honorário da abertura. Carência é o tempo mínimo de contrato. Se cancelar antes, paga só <b data-carencia-parcela></b> por mês que faltar para completar a carência. Depois dela, você cancela quando quiser, sem multa.</p></details>
       <details><summary>Quais alterações contratuais vocês fazem?</summary><p>Mudança de endereço, entrada e saída de sócios, inclusão ou troca de atividades (CNAE), alteração do nome empresarial, aumento ou redução de capital social e transformação do tipo de empresa (por exemplo, de MEI para ME).</p></details>
       <details><summary>Dá para dar baixa no CNPJ com dívidas?</summary><p>Sim, a baixa pode ser feita mesmo com débitos, mas eles não somem: passam a poder ser cobrados dos sócios. Por isso fazemos antes um levantamento e, quando vale a pena, negociamos ou parcelamos para encerrar a empresa sem surpresas.</p></details>
       <details><summary>Meu CNPJ está inapto. O que acontece?</summary><p>A empresa não consegue emitir nota fiscal e pode ter problemas com bancos e clientes. Normalmente o motivo são declarações em atraso. Entregamos o que falta e pedimos a regularização.</p></details>
@@ -303,7 +330,7 @@
       <div><h4>Empresa</h4><ul><li><a href="#planos">Planos</a></li><li><a href="/area">Área do Cliente</a></li><li><a href="#sobre">Sobre nós</a></li><li><a href="#duvidas">Dúvidas</a></li><li><a href="#inicio">Consultar CNPJ</a></li></ul></div>
       <div><h4>Contato</h4><ul><li><a data-link="whatsapp" target="_blank" rel="noopener" data-e="fone"></a></li><li><a data-link="email" data-e="email"></a></li><li data-e="cidade"></li></ul></div>
     </div>
-    <div class="base"><span>© <span id="ano"></span> <span data-e="nome"></span> · <span data-e="razao"></span> · CNPJ <span data-e="cnpj"></span></span><span>Consulta de CNPJ baseada em dados públicos da Receita Federal.</span></div>
+    <div class="base"><span>© <span id="ano"></span> <span data-e="nome"></span> · <span data-e="razao"></span> · CNPJ <span data-e="cnpj"></span></span><span><a href="/privacidade">Política de privacidade</a> · Consulta de CNPJ baseada em dados públicos da Receita Federal.</span></div>
   </div>
 </footer>
 

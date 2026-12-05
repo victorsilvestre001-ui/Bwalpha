@@ -1,0 +1,42 @@
+{
+  "packageId": "br.com.kontta.app",
+  "host": "site-production-3edd.up.railway.app",
+  "name": "Kontta · Contabilidade digital",
+  "launcherName": "Kontta",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0d3b44",
+  "themeColorDark": "#0d3b44",
+  "navigationColor": "#0d3b44",
+  "navigationColorDark": "#0d3b44",
+  "navigationDividerColor": "#0d3b44",
+  "navigationDividerColorDark": "#0d3b44",
+  "backgroundColor": "#0d3b44",
+  "enableNotifications": false,
+  "startUrl": "/area?app=1",
+  "iconUrl": "https://site-production-3edd.up.railway.app/img/app-512.png",
+  "maskableIconUrl": "https://site-production-3edd.up.railway.app/img/app-512-maskable.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./kontta-upload.keystore",
+    "alias": "kontta"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    { "name": "Emitir nota fiscal", "shortName": "Nota fiscal", "url": "/area?app=1#notas", "chosenIconUrl": "https://site-production-3edd.up.railway.app/img/app-192.png" },
+    { "name": "Cupom fiscal", "shortName": "Cupom", "url": "/area?app=1#cupom", "chosenIconUrl": "https://site-production-3edd.up.railway.app/img/app-192.png" },
+    { "name": "Orçamentos", "shortName": "Orçamentos", "url": "/area?app=1#orcamentos", "chosenIconUrl": "https://site-production-3edd.up.railway.app/img/app-192.png" }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://site-production-3edd.up.railway.app/area.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": { "enabled": false },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://site-production-3edd.up.railway.app/",
+  "minSdkVersion": 21,
+  "fingerprints": []
+}
