@@ -248,6 +248,11 @@ if (require.main === module) {
 app.use('/api/portal', portal.portal);
 app.use('/api/orcamento-publico', portal.publico);
 app.use('/api/asaas/webhook', webhookAsaas);
+// Contratação do plano mensal pelo site (dados da empresa, sócios e documentos)
+const contratacao = require('./contratacao')({ tabelaPrecos, adminOk });
+app.use('/api/contratacao', contratacao.publico);
+app.use('/api/admin/contratacoes', contratacao.admin);
+app.get('/contratar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'contratar.html')));
 app.use('/api/admin/portal', (req, res, next) => {
   if (!adminOk(req)) return res.status(401).json({ erro: 'Senha incorreta.' });
   next();

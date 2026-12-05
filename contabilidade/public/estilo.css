@@ -409,3 +409,4 @@ html.js .entra { animation: entra .9s cubic-bezier(.22,1,.36,1) var(--atraso, 0s
 .carencia-explica p { margin: 0; font-size: .95rem; }
 .carencia-obs { font-size: .85rem; opacity: .7; margin: 22px 0; }
 .carencia .rotulo { display: inline-block; color: #11795a; font-weight: 800; font-size: .8rem; letter-spacing: 1.5px; text-transform: uppercase; }
+.plano .duvida-zap { display: block; text-align: center; margin-top: 12px; font-size: .88rem; font-weight: 600; color: inherit; opacity: .8; }

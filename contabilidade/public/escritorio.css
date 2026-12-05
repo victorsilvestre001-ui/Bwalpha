@@ -512,3 +512,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 .es-form fieldset legend { font-size: .86rem; margin-bottom: 6px; }
 .es-form .check, .es-form .radio { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .es-form .check input, .es-form .radio input { width: auto; }
+
+/* Contratações pelo site */
+.st-contrat { display: inline-block; font-size: .74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #eef1f4; color: var(--suave); white-space: nowrap; }
+.st-contrat.novo { background: #fff3d6; color: #8a5a00; } .st-contrat.analise { background: #e3effd; color: #1d5fa8; } .st-contrat.espera { background: #fde9e6; color: #b0412d; } .st-contrat.ok { background: #e1f6ee; color: #11795a; }
+.dl-contrat { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: .9rem; }
+.dl-contrat dt { color: var(--suave); } .dl-contrat dd { margin: 0; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+.hr-contrat { border: 0; border-top: 1px solid var(--borda); margin: 14px 0 2px; }
+.docs-contrat { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.docs-contrat li { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--borda); font-size: .9rem; }
+.docs-contrat li:last-child { border-bottom: 0; }
+.docs-contrat .pend { color: var(--erro); font-weight: 700; }
+.docs-contrat .btn { justify-self: start; }
+.hist-contrat { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; font-size: .9rem; }
+.hist-contrat small { display: block; color: var(--suave); font-size: .76rem; }
+.nota-contrat { display: flex; gap: 8px; } .nota-contrat input { flex: 1; font: inherit; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 8px; }
+.acoes-contrat { display: flex; gap: 8px; align-items: center; } .acoes-contrat select { font: inherit; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 8px; }
+.voltar { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--suave); text-decoration: none; margin-bottom: 6px; }
+.voltar .i { width: 16px; height: 16px; }
+@media (max-width: 860px) { .acoes-contrat { flex-wrap: wrap; } }

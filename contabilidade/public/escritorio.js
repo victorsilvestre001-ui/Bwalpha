@@ -135,7 +135,7 @@ function desenhaConta() {
 window.addEventListener('hashchange', rota);
 
 // Menu: 4 seções + Configurações. Cada rota acende o item da seção a que pertence.
-const SECAO = { '': 'inicio', inicio: 'inicio', empresas: 'empresas', empresa: 'empresas', pedidos: 'notas', cupom: 'notas', obrigacoes: 'obrigacoes', config: 'config', integra: 'config', whatsapp: 'config', equipe: 'config', conta: 'config', assistente: 'config', chat: 'chat' };
+const SECAO = { '': 'inicio', inicio: 'inicio', empresas: 'empresas', empresa: 'empresas', pedidos: 'notas', cupom: 'notas', obrigacoes: 'obrigacoes', config: 'config', integra: 'config', whatsapp: 'config', equipe: 'config', conta: 'config', assistente: 'config', chat: 'chat', contratacoes: 'contratacoes' };
 function rota() {
   const partes = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
   const secao = SECAO[partes[0]] || 'inicio';
@@ -152,6 +152,7 @@ function rota() {
   if (partes[0] === 'config') return telaConfig();
   if (partes[0] === 'assistente') return telaAssistente();
   if (partes[0] === 'chat') return telaChat();
+  if (partes[0] === 'contratacoes') return telaContratacoes(partes[1]);
   if (partes[0] === 'empresas') return telaEmpresas();
   return telaInicio();
 }
@@ -163,6 +164,11 @@ async function comSeg(tela, atual) {
 }
 
 async function contaPedidos() {
+  try {
+    const { pedidos } = await apiContrat('');
+    const n = pedidos.filter((p) => p.status === 'novo').length;
+    $('#contContrat').textContent = n; $('#contContrat').hidden = !n;
+  } catch { /* ok */ }
   try {
     const { notas } = await api('/notas');
     const n = notas.filter((x) => ['fila', 'erro'].includes(x.status)).length;
@@ -1907,3 +1913,73 @@ async function telaPedidos() {
 }
 
 inicia();
+
+// ---------- Contratações pelo site (dados da empresa, sócios e documentos) ----------
+async function apiContrat(caminho, { method, body } = {}) {
+  const r = await fetch('/api/admin/contratacoes' + caminho, { method: method || (body ? 'PATCH' : 'GET'), headers: { 'x-admin-senha': senha, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Erro inesperado');
+  return j;
+}
+const ST_CONTRAT = { novo: ['Novo', 'novo'], em_analise: ['Em análise', 'analise'], aguardando_cliente: ['Aguardando cliente', 'espera'], concluido: ['Concluído', 'ok'], cancelado: ['Cancelado', 'cancel'] };
+const SIT_CONTRAT = { abrir: 'Abrir empresa', trocar: 'Trocar de contador', mei: 'MEI' };
+const LOCAL_CONTRAT = { residencia: 'Na casa do sócio', comercial: 'Ponto comercial', virtual: 'Endereço fiscal/virtual', sem_ponto: 'Sem ponto fixo' };
+const TIPO_CONTRAT = { servico: 'Serviço', comercio: 'Comércio', misto: 'Serviço e comércio', industria: 'Indústria' };
+const fmtCpfC = (v) => String(v || '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+const fmtFoneC = (v) => String(v || '').replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+const stC = (s) => { const [t, c] = ST_CONTRAT[s] || [s, '']; return `<span class="st-contrat ${c}">${t}</span>`; };
+
+async function telaContratacoes(id) {
+  const el = $('#conteudo');
+  el.innerHTML = '<div class="vazio">Carregando…</div>';
+  let dados;
+  try { dados = await apiContrat(''); } catch (err) { el.innerHTML = `<div class="vazio">${esc(err.message)}</div>`; return; }
+  const { pedidos, planos } = dados;
+  if (id) return detalheContratacao(pedidos.find((p) => p.id === id), planos);
+  el.innerHTML = `<div class="cab"><div><h1>Contratações</h1><p>Clientes que contrataram pelo site, com os dados da empresa e os documentos.</p></div></div>
+    <div class="card sem-pad"><table class="tabela"><thead><tr><th>Protocolo</th><th>Cliente</th><th>Plano</th><th>Situação</th><th>Documentos</th><th>Status</th></tr></thead><tbody>
+    ${pedidos.map((p) => { const obrig = p.documentos.filter((d) => d.obrigatorio); const tem = obrig.filter((d) => p.arquivos.some((a) => a.doc === d.id)).length; return `<tr class="clicavel" data-id="${p.id}">
+      <td><b>${esc(p.protocolo)}</b><br><small>${new Date(p.criadoEm).toLocaleString('pt-BR')}</small></td>
+      <td>${esc(p.contato.nome)}<br><small>${esc(p.empresa.razaoSocial || p.empresa.nomes[0] || '')}</small></td>
+      <td>${esc(planos[p.plano] || p.plano)}${p.aceite && p.aceite.aberturaGratis ? '<br><small>abertura grátis · carência ' + p.aceite.carenciaMeses + ' meses</small>' : ''}</td>
+      <td>${SIT_CONTRAT[p.situacao] || ''}</td>
+      <td>${tem}/${obrig.length} obrigatórios${p.docsDepois.length ? '<br><small>' + p.docsDepois.length + ' para depois</small>' : ''}</td>
+      <td>${stC(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="vazio">Nenhuma contratação ainda. Quando um cliente contratar pelo site, ela aparece aqui.</td></tr>'}
+    </tbody></table></div>`;
+  $$('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => { location.hash = '#/contratacoes/' + tr.dataset.id; }));
+}
+
+function detalheContratacao(p, planos) {
+  const el = $('#conteudo');
+  if (!p) { el.innerHTML = '<div class="vazio">Pedido não encontrado. <a href="#/contratacoes">Voltar</a></div>'; return; }
+  const e = p.empresa, end = e.endereco;
+  const dl = (pares) => `<dl class="dl-contrat">${pares.filter(([, v]) => v || v === 0).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  el.innerHTML = `<div class="cab"><div><a href="#/contratacoes" class="voltar">${icone('volta')} Contratações</a><h1>${esc(e.razaoSocial || e.nomes[0] || p.contato.nome)}</h1><p>Protocolo <b>${esc(p.protocolo)}</b> · ${new Date(p.criadoEm).toLocaleString('pt-BR')} · ${stC(p.status)}</p></div>
+      <div class="acoes-contrat"><select id="stContrat">${Object.entries(ST_CONTRAT).map(([k, [t]]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <a class="btn ouro" target="_blank" rel="noopener" href="https://wa.me/55${esc(p.contato.telefone)}?text=${encodeURIComponent('Olá, ' + p.contato.nome.split(' ')[0] + '! Recebemos seu pedido de contratação (protocolo ' + p.protocolo + ').')}">WhatsApp do cliente</a></div></div>
+    <div class="grade-2">
+      <div>
+        <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip]])}</div>
+        <div class="card"><h2>Contato</h2>${dl([['Nome', p.contato.nome], ['WhatsApp', fmtFoneC(p.contato.telefone)], ['E-mail', p.contato.email]])}</div>
+        <div class="card"><h2>Empresa</h2>${dl([['CNPJ', e.cnpj], ['Razão social', e.razaoSocial], ['Opções de nome', e.nomes.join(' / ')], ['Nome fantasia', e.fantasia], ['Atividade', e.atividade], ['Tipo', TIPO_CONTRAT[e.tipoAtividade]], ['Onde funciona', LOCAL_CONTRAT[e.local]], ['Endereço', [end.logradouro, end.numero, end.complemento, end.bairro, end.municipio && end.municipio + '/' + end.uf, end.cep].filter(Boolean).join(', ')], ['Capital social', e.capital ? brl(e.capital) : ''], ['Faturamento/mês', e.faturamento ? brl(e.faturamento) : ''], ['Funcionários', e.funcionarios], ['Contador atual', e.contadorAtual], ['Observações', e.observacoes]])}</div>
+        <div class="card"><h2>${p.socios.length > 1 ? 'Sócios' : 'Sócio / titular'}</h2>${p.socios.map((s) => dl([['Nome', s.nome], ['CPF', fmtCpfC(s.cpf)], ['E-mail', s.email], ['Celular', fmtFoneC(s.telefone)], ['Estado civil', [s.estadoCivil, s.regimeBens].filter(Boolean).join(' · ')], ['Profissão', s.profissao], ['Participação', p.socios.length > 1 ? s.participacao + '%' + (s.administrador ? ' · administrador' : '') : '']])).join('<hr class="hr-contrat">')}</div>
+      </div>
+      <div>
+        <div class="card"><h2>Documentos</h2><ul class="docs-contrat">${p.documentos.map((d) => { const arqs = p.arquivos.filter((a) => a.doc === d.id); return `<li><div><b>${esc(d.nome)}</b>${arqs.length ? '' : p.docsDepois.includes(d.id) ? ' <small class="pend">vai enviar depois</small>' : d.obrigatorio ? ' <small class="pend">faltando</small>' : ' <small>opcional</small>'}</div>
+          ${arqs.map((a) => `<button type="button" class="btn pequeno" data-arq="${a.id}" data-nome="${esc(a.nome)}">${icone('pdf')} ${esc(a.nome)}</button>`).join(' ')}</li>`; }).join('')}</ul></div>
+        <div class="card"><h2>Histórico</h2><ul class="hist-contrat">${p.historico.slice().reverse().map((h) => `<li><small>${new Date(h.em).toLocaleString('pt-BR')}${h.por ? ' · ' + esc(h.por) : ''}</small>${esc(h.texto)}</li>`).join('')}</ul>
+          <form id="notaContrat" class="nota-contrat"><input id="txtNota" placeholder="Anotar algo (ex.: pedi o IPTU no WhatsApp)"><button class="btn pequeno">Anotar</button></form></div>
+      </div>
+    </div>`;
+  $('#stContrat').addEventListener('change', async (ev) => { try { await apiContrat('/' + p.id, { body: { status: ev.target.value } }); aviso('Status atualizado.'); telaContratacoes(p.id); contaPedidos(); } catch (err) { aviso(esc(err.message), 'erro'); } });
+  $('#notaContrat').addEventListener('submit', async (ev) => { ev.preventDefault(); const t = $('#txtNota').value.trim(); if (!t) return; try { await apiContrat('/' + p.id, { body: { nota: t } }); telaContratacoes(p.id); } catch (err) { aviso(esc(err.message), 'erro'); } });
+  $$('[data-arq]').forEach((b) => b.addEventListener('click', async () => {
+    const janela = window.open('', '_blank');
+    try {
+      const r = await fetch('/api/admin/contratacoes/' + p.id + '/arquivos/' + b.dataset.arq, { headers: { 'x-admin-senha': senha }, credentials: 'same-origin' });
+      if (!r.ok) throw new Error('Não foi possível abrir o arquivo.');
+      const url = URL.createObjectURL(await r.blob());
+      if (janela) janela.location = url; else location.href = url;
+    } catch (err) { if (janela) janela.close(); aviso(esc(err.message), 'erro'); }
+  }));
+}

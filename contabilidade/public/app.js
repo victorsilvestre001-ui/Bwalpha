@@ -86,7 +86,8 @@ function aplicaConfig() {
       <div class="desc">${pl.desc}</div>
       ${s.aberturaGratis ? `<a class="brinde" href="#carencia">${icone('etiqueta')}<span><b>Abertura do CNPJ grátis</b> com carência de ${meses} meses</span></a>` : ''}
       <ul>${(s.itens || []).map((i) => `<li>${icone('check')}<span>${esc(i)}</span></li>`).join('')}</ul>
-      <a class="btn" target="_blank" rel="noopener" href="${linkZap(`Olá! Tenho interesse no plano ${pl.titulo} (${brl(s.valor)}/mês)${s.aberturaGratis ? ' com a abertura grátis' : ''}.`)}">Quero este plano</a>
+      <a class="btn" href="/contratar?plano=${pl.id}">Contratar agora</a>
+      <a class="duvida-zap" target="_blank" rel="noopener" href="${linkZap(`Olá! Tenho uma dúvida sobre o plano ${pl.titulo} (${brl(s.valor)}/mês).`)}">Tirar dúvidas no WhatsApp</a>
     </div>`;
   }).join('');
   observaRevela();
