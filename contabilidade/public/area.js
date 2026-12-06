@@ -100,13 +100,14 @@ async function abaEmpresa(atualizar) {
   const el = $('#abaEmpresa');
   el.innerHTML = '<p class="vazio">Carregando sua empresa…</p>';
   try {
-    const [{ empresa: e, analise: a, alertas }, rs, das] = await Promise.all([api('/painel' + (atualizar ? '?atualizar=1' : '')), api('/resumo').catch(() => null), api('/das').catch(() => null)]);
+    const [{ empresa: e, analise: a, alertas }, rs, das, ini] = await Promise.all([api('/painel' + (atualizar ? '?atualizar=1' : '')), api('/resumo').catch(() => null), api('/das').catch(() => null), api('/inicio').catch(() => null)]);
     if (!e) { el.innerHTML = '<p class="vazio">Não conseguimos consultar o CNPJ agora. Tente atualizar em instantes.</p>'; return; }
     const urg = (a.itens || []).filter((i) => i.gravidade === 'urgente').length;
     const r = a.reforma;
     el.innerHTML = `
       <h1>${esc(e.razaoSocial)}</h1>
       <p class="sub">${esc(e.atividade)} · ${esc(e.municipio)}/${esc(e.uf)} · atualizado em ${data(a.em)} <button class="sec" id="atualizar">Atualizar agora</button></p>
+      ${ini && !ini.erro ? cardInicio(ini, e) : ''}
       <div class="kpis-empresa">
         <div><span>Situação</span><b>${esc(e.situacao)}</b></div>
         <div><span>Regime</span><b>${esc(e.regime)}</b></div>
@@ -132,7 +133,151 @@ async function abaEmpresa(atualizar) {
       </section>`;
     $('#atualizar').addEventListener('click', () => abaEmpresa(true));
     $$('[data-copiar]').forEach((b) => b.addEventListener('click', () => { navigator.clipboard.writeText(b.dataset.copiar).then(() => { b.textContent = 'Copiado ✅'; }); }));
+    if (ini && !ini.erro) ligaInicio(ini, e);
   } catch (err) { trataErro(err, el); }
+}
+
+// ---------- Tela inicial por ramo (caminhoneiro, comércio, serviço) ----------
+// Só mostra número que existe nos dados da empresa; sem dado, explica como ele vai aparecer.
+const pct = (v, casas = 1) => `${(Number(v) * 100).toLocaleString('pt-BR', { maximumFractionDigits: casas })}%`;
+const RAMO_UI = {
+  transporte: {
+    icone: 'caminhao', titulo: 'Sua estrada, sem papelada',
+    acao: { id: 'frete', texto: 'Pedir nota do frete', sub: 'Origem, destino, quem contratou e valor. A equipe emite e te devolve.' },
+    atalhos: [['notas', 'nota', 'Minhas notas'], ['simulador', 'calc', 'Simular impostos'], ['recuperar', 'moeda', 'Recuperar impostos'], ['zap', 'zap', 'Falar com o contador']],
+    rotuloMes: 'Fretes do mês', rotuloCompras: 'Diesel, peças e manutenção com nota',
+  },
+  comercio: {
+    icone: 'loja', titulo: 'O caixa da sua loja em um lugar',
+    acao: { id: 'cupom', texto: 'Vender e emitir cupom', sub: 'Cupom ou nota para o cliente, direto do balcão.' },
+    atalhos: [['notas', 'nota', 'Notas fiscais'], ['orcamentos', 'orc', 'Orçamentos'], ['simulador', 'calc', 'Simular impostos'], ['zap', 'zap', 'Falar com o contador']],
+    rotuloMes: 'Vendas do mês', rotuloCompras: 'Compras de fornecedores',
+  },
+  servico: {
+    icone: 'maleta', titulo: 'Nota em 2 cliques e o menor imposto possível',
+    acao: { id: 'notas', texto: 'Emitir nota de serviço', sub: 'Escolha o cliente, o valor e pronto.' },
+    atalhos: [['orcamentos', 'orc', 'Orçamentos'], ['simulador', 'calc', 'Simular impostos'], ['recuperar', 'moeda', 'Recuperar impostos'], ['zap', 'zap', 'Falar com o contador']],
+    rotuloMes: 'Faturamento do mês', rotuloCompras: 'Notas de compra',
+  },
+};
+
+function cardInicio(x, e) {
+  const ui = RAMO_UI[x.ramo] || RAMO_UI.servico;
+  const blocos = [];
+  // Limite do MEI (o do caminhoneiro é maior)
+  if (x.limiteMei) {
+    const l = x.limiteMei;
+    const perto = l.pct >= 80;
+    blocos.push(`<div class="ini-bloco ${perto ? 'alerta' : ''}">
+      <span class="ini-rot">Limite do ${l.caminhoneiro ? 'MEI Caminhoneiro' : 'MEI'} em ${x.ano.ano}</span>
+      <b class="ini-num">${brl(l.usado)}</b><small>de ${brl(l.limite)} permitidos</small>
+      <div class="ini-barra"><i style="width:${Math.max(2, l.pct)}%"></i></div>
+      <small>${perto ? `<b>Atenção:</b> faltam só ${brl(l.resta)}. Fale com o contador antes de passar do limite.` : `Você ainda pode faturar <b>${brl(l.resta)}</b> este ano.`}</small>
+    </div>`);
+  }
+  // Faixa do Simples
+  if (x.faixa) {
+    const f = x.faixa;
+    const perto = f.proximaNominal && f.falta < f.limite * 0.1;
+    blocos.push(`<div class="ini-bloco ${perto ? 'alerta' : ''}">
+      <span class="ini-rot">Faturamento dos últimos 12 meses</span>
+      <b class="ini-num">${brl(f.rbt12)}</b><small>Faixa ${f.faixa} do Anexo ${esc(f.anexo)} · alíquota inicial de ${pct(f.nominal)}</small>
+      ${f.proximaNominal ? `<small>${perto ? '<b>Atenção:</b> ' : ''}Faltam <b>${brl(f.falta)}</b> para a próxima faixa (alíquota inicial de ${pct(f.proximaNominal)}).</small>` : ''}
+    </div>`);
+  }
+  // Fator R (serviços no Simples)
+  if (x.fatorR) {
+    const ok = x.fatorR.anexo === 'III';
+    blocos.push(`<div class="ini-bloco ${ok ? 'bom' : 'alerta'}">
+      <span class="ini-rot">Fator R (pró-labore ÷ faturamento)</span>
+      <b class="ini-num">${pct(x.fatorR.fator)}</b>
+      <small>${ok ? `Acima de ${pct(x.fatorR.minimo, 0)}: seus serviços ficam no <b>Anexo III</b>, que começa em 6%.` : `Abaixo de ${pct(x.fatorR.minimo, 0)}: seus serviços ficam no <b>Anexo V</b>, que começa em 15,5%. Fale com o contador sobre ajustar o pró-labore.`}</small>
+    </div>`);
+  }
+  // Mês atual
+  const valorMes = x.ramo === 'transporte' ? x.mes.total : x.ramo === 'comercio' ? x.mes.mercadorias || x.mes.total : x.mes.servicos || x.mes.total;
+  blocos.push(`<div class="ini-bloco">
+    <span class="ini-rot">${ui.rotuloMes}</span>
+    <b class="ini-num">${brl(valorMes)}</b>
+    <small>${x.mes.notas ? `${x.mes.notas} nota(s) neste mês${x.fretes && x.fretes.quantidade ? ` · ${x.fretes.quantidade} CT-e` : ''}` : x.temNotas ? 'Nenhuma nota neste mês ainda.' : 'Suas notas aparecem aqui assim que forem emitidas ou baixadas.'}</small>
+  </div>`);
+  // Compras (comércio e transporte)
+  if (x.ramo !== 'servico' || x.compras.quantidade) {
+    blocos.push(`<div class="ini-bloco">
+      <span class="ini-rot">${ui.rotuloCompras}</span>
+      ${x.compras.certificado
+        ? `<b class="ini-num">${brl(x.compras.total)}</b><small>${x.compras.quantidade} nota(s) recebida(s) neste mês, baixadas sozinhas pelo certificado.</small>`
+        : '<small>Com o certificado digital conectado, as notas de compra no seu CNPJ chegam aqui sozinhas. Peça ao contador para conectar.</small>'}
+    </div>`);
+  }
+  // Guia do mês
+  if (x.guia) {
+    const vencida = Date.parse(x.guia.vencimento) < Date.now() - 86400000;
+    blocos.push(`<div class="ini-bloco ${vencida ? 'alerta' : 'destaque'}">
+      <span class="ini-rot">Guia do DAS · ${nomeComp(x.guia.competencia)}</span>
+      <b class="ini-num">${brl(x.guia.valor)}</b><small>${vencida ? '<b>Vencida:</b> pague o quanto antes' : `vence ${data(x.guia.vencimento)}`}</small>
+      <div class="ini-botoes">${x.guia.pdf ? `<a class="btn azul pequeno" href="${esc(x.guia.pdf)}" target="_blank" rel="noopener">Baixar guia</a>` : ''}${x.guia.linhaDigitavel ? `<button class="sec" data-copiar="${esc(x.guia.linhaDigitavel)}">Copiar código</button>` : ''}</div>
+    </div>`);
+  } else if (x.regime === 'mei') {
+    blocos.push(`<div class="ini-bloco"><span class="ini-rot">Guia do MEI (DAS-MEI)</span><small>Valor fixo todo mês, vence no dia 20. A guia do mês fica com a equipe e chega para você pelo WhatsApp.</small></div>`);
+  }
+
+  return `<section class="card inicio-ramo ramo-${x.ramo}">
+    <div class="ini-topo"><span class="ini-chip">${icone(ui.icone)} ${esc(x.curto)}</span><h2>${ui.titulo}</h2></div>
+    <button class="ini-acao" data-ini="${ui.acao.id}"><span class="ini-ic">${icone(ui.icone)}</span><span><b>${ui.acao.texto}</b><small>${ui.acao.sub}</small></span>${icone('seta')}</button>
+    ${x.ramo === 'transporte' ? formFrete() : ''}
+    <div class="ini-grade">${blocos.join('')}</div>
+    <div class="ini-atalhos">${ui.atalhos.map(([alvo, ic, t]) => alvo === 'zap'
+      ? `<a target="_blank" rel="noopener" href="${linkZap(`Olá! Sou da ${e.razaoSocial} e quero falar com o contador.`)}">${icone(ic)}<span>${t}</span></a>`
+      : `<button data-ir="${alvo}">${icone(ic)}<span>${t}</span></button>`).join('')}</div>
+  </section>`;
+}
+
+function formFrete() {
+  return `<form id="formFrete" class="form-frete" hidden novalidate>
+    <div class="grade-form">
+      <label class="campo"><span>Saindo de (cidade/UF)</span><input id="frOrigem" required maxlength="80" placeholder="Sorocaba/SP"></label>
+      <label class="campo"><span>Indo para (cidade/UF)</span><input id="frDestino" required maxlength="80" placeholder="Curitiba/PR"></label>
+      <label class="campo"><span>Quem contratou (CNPJ ou nome)</span><input id="frContratante" required maxlength="120" placeholder="00.000.000/0000-00"></label>
+      <label class="campo"><span>Valor do frete</span><div class="campo-valor"><i>R$</i><input id="frValor" required inputmode="numeric" placeholder="0,00"></div></label>
+      <label class="campo"><span>Carga e placa (opcional)</span><input id="frCarga" maxlength="160" placeholder="Grãos · ABC1D23"></label>
+      <label class="campo"><span>Data da viagem</span><input id="frData" type="date"></label>
+    </div>
+    <p class="erro-form" id="erroFrete" hidden></p>
+    <div class="linha-botoes"><button class="btn azul">${icone('zap')} Enviar para a equipe emitir</button><button type="button" class="sec" id="fechaFrete">Cancelar</button></div>
+    <small class="ini-nota">O pedido vai pelo WhatsApp do escritório com tudo preenchido. A nota volta para você e aparece aqui no app.</small>
+  </form>`;
+}
+
+function ligaInicio(x, e) {
+  $$('.inicio-ramo [data-ir]').forEach((b) => b.addEventListener('click', () => abre(b.dataset.ir)));
+  const acao = $('.inicio-ramo [data-ini]');
+  if (!acao) return;
+  acao.addEventListener('click', () => {
+    const id = acao.dataset.ini;
+    if (id !== 'frete') { abre(id); return; }
+    const f = $('#formFrete');
+    f.hidden = !f.hidden;
+    if (!f.hidden) { $('#frData').value = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10); $('#frOrigem').focus(); }
+  });
+  const f = $('#formFrete');
+  if (!f) return;
+  $('#frValor').addEventListener('input', (ev) => { ev.target.value = mascaraValor(ev.target.value); });
+  $('#fechaFrete').addEventListener('click', () => { f.hidden = true; });
+  f.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = (id) => $(id).value.trim();
+    const valor = valorNumero(v('#frValor'));
+    const falta = [!v('#frOrigem') && 'de onde sai', !v('#frDestino') && 'para onde vai', !v('#frContratante') && 'quem contratou', !(valor > 0) && 'o valor'].filter(Boolean);
+    if (falta.length) { $('#erroFrete').textContent = `Falta informar ${falta.join(', ')}.`; $('#erroFrete').hidden = false; return; }
+    $('#erroFrete').hidden = true;
+    const dataViagem = v('#frData') ? v('#frData').split('-').reverse().join('/') : '';
+    const texto = [`Olá! Sou da ${e.razaoSocial} (CNPJ ${docFmt(eu.usuario.cnpj)}) e preciso da nota do frete:`,
+      `• Saída: ${v('#frOrigem')}`, `• Destino: ${v('#frDestino')}`, `• Contratante: ${v('#frContratante')}`, `• Valor: ${brl(valor)}`,
+      v('#frCarga') ? `• Carga/placa: ${v('#frCarga')}` : '', dataViagem ? `• Data da viagem: ${dataViagem}` : ''].filter(Boolean).join('\n');
+    window.open(linkZap(texto), '_blank', 'noopener');
+    f.reset(); f.hidden = true;
+  });
 }
 
 // DAS do Simples: estimativa pelas notas e guia liberada pelo contador

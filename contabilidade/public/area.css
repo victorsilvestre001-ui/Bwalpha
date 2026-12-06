@@ -158,3 +158,34 @@ iframe.ferramenta { width: 100%; min-height: 900px; border: 0; border-radius: 16
 .btn.zap { background: #25d366; color: #fff !important; border-color: #25d366; }
 .aviso-app { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; border-left: 4px solid var(--marca); }
 .aviso-app span { flex: 1 1 260px; font-size: .9rem; }
+
+/* Tela inicial por ramo */
+.inicio-ramo { padding: 22px; border: 1px solid var(--borda); }
+.ini-topo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.ini-topo h2 { color: var(--marca); font-size: 1.25rem; }
+.ini-chip { align-self: flex-start; display: inline-flex; gap: 6px; align-items: center; background: var(--destaque-claro); color: var(--ok); font-weight: 700; font-size: .8rem; padding: 5px 12px; border-radius: 99px; }
+.ini-acao { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; background: var(--destaque); color: #05261c; border-radius: 16px; padding: 16px 18px; box-shadow: 0 12px 24px -14px rgba(38,196,141,.8); transition: transform .15s, filter .15s; }
+.ini-acao:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.ini-acao > span:nth-child(2) { flex: 1; }
+.ini-acao b { display: block; font-size: 1.08rem; }
+.ini-acao small { opacity: .8; }
+.ini-ic { width: 46px; height: 46px; border-radius: 13px; background: #05261c; color: #2fd39a; display: grid; place-items: center; flex: none; }
+.ini-ic svg.i { width: 24px; height: 24px; }
+.form-frete { margin-top: 14px; padding: 18px; border: 1px dashed var(--borda); border-radius: 14px; background: var(--bg); }
+.ini-nota { display: block; margin-top: 10px; color: var(--suave); }
+.ini-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 16px; }
+.ini-bloco { border: 1px solid var(--borda); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; background: var(--card); }
+.ini-bloco small { color: var(--suave); line-height: 1.45; }
+.ini-bloco.alerta { background: var(--atencao-bg); border-color: color-mix(in srgb, var(--atencao) 25%, #fff); }
+.ini-bloco.bom { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 20%, #fff); }
+.ini-bloco.destaque { border-color: var(--destaque); }
+.ini-rot { font-size: .82rem; font-weight: 600; color: var(--suave); }
+.ini-num { font-size: 1.55rem; font-weight: 800; color: var(--texto); letter-spacing: -.02em; }
+.ini-barra { height: 9px; background: var(--bg); border-radius: 99px; overflow: hidden; margin: 8px 0 4px; }
+.ini-barra i { display: block; height: 100%; background: var(--destaque); border-radius: 99px; }
+.ini-bloco.alerta .ini-barra i { background: var(--atencao); }
+.ini-botoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ini-atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.ini-atalhos button, .ini-atalhos a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; background: var(--bg); border-radius: 14px; color: var(--marca); font-weight: 600; font-size: .85rem; text-decoration: none; text-align: center; line-height: 1.25; }
+.ini-atalhos svg.i { width: 22px; height: 22px; }
+@media (max-width: 640px) { .ini-atalhos { grid-template-columns: repeat(2, 1fr); } .ini-num { font-size: 1.35rem; } }

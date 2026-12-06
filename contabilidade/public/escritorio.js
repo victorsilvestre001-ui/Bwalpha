@@ -1808,9 +1808,17 @@ function abaConfig(d) {
           <div class="linha-info"><span class="suave">Regime</span><span>${esc(e.regime)}</span></div>
           <div class="linha-info"><span class="suave">Município</span><span>${esc(e.municipio || '—')}/${esc(e.uf || '')}</span></div>
           <div class="linha-info"><span class="suave">Contato</span><span>${esc(e.telefone || e.email || '—')}</span></div>
+          <div class="linha-info"><span class="suave">Tela do app</span>
+            <select id="selRamo" aria-label="Ramo da empresa no app do cliente">
+              <option value="">Automático pelo CNAE${e.ramo && e.ramo.origem !== 'escritorio' ? ` (${esc(RAMO_TXT[e.ramo.ramo])})` : ''}</option>
+              ${Object.entries(RAMO_TXT).map(([k, v]) => `<option value="${k}" ${e.ramo && e.ramo.origem === 'escritorio' && e.ramo.ramo === k ? 'selected' : ''}>${v}</option>`).join('')}
+            </select></div>
         </div>
       </div>
     </div>`;
+  $('#selRamo').addEventListener('change', async (ev) => {
+    try { const r = await api(`/escritorio/empresas/${e.id}/ramo`, { body: { ramo: ev.target.value } }); e.ramo = r; aviso(`Tela do app: ${RAMO_TXT[r.ramo]}${r.origem === 'escritorio' ? '' : ' (pelo CNAE)'}.`); } catch (err) { aviso(err.message, 'erro'); }
+  });
   $('#formFiscal').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const emissao = $('input[name=emissao]:checked').value;
@@ -1923,6 +1931,7 @@ async function apiContrat(caminho, { method, body } = {}) {
 }
 const ST_CONTRAT = { novo: ['Novo', 'novo'], em_analise: ['Em análise', 'analise'], aguardando_cliente: ['Aguardando cliente', 'espera'], concluido: ['Concluído', 'ok'], cancelado: ['Cancelado', 'cancel'] };
 const SIT_CONTRAT = { abrir: 'Abrir empresa', trocar: 'Trocar de contador', mei: 'MEI' };
+const RAMO_TXT = { transporte: 'Caminhoneiro / transporte', comercio: 'Comércio', servico: 'Prestação de serviço' };
 const LOCAL_CONTRAT = { residencia: 'Na casa do sócio', comercial: 'Ponto comercial', virtual: 'Endereço fiscal/virtual', sem_ponto: 'Sem ponto fixo' };
 const TIPO_CONTRAT = { servico: 'Serviço', comercio: 'Comércio', misto: 'Serviço e comércio', industria: 'Indústria' };
 const fmtCpfC = (v) => String(v || '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
@@ -1959,7 +1968,7 @@ function detalheContratacao(p, planos) {
       <a class="btn ouro" target="_blank" rel="noopener" href="https://wa.me/55${esc(p.contato.telefone)}?text=${encodeURIComponent('Olá, ' + p.contato.nome.split(' ')[0] + '! Recebemos seu pedido de contratação (protocolo ' + p.protocolo + ').')}">WhatsApp do cliente</a></div></div>
     <div class="grade-2">
       <div>
-        <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip]])}</div>
+        <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Ramo', RAMO_TXT[p.ramo]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip]])}</div>
         <div class="card"><h2>Contato</h2>${dl([['Nome', p.contato.nome], ['WhatsApp', fmtFoneC(p.contato.telefone)], ['E-mail', p.contato.email]])}</div>
         <div class="card"><h2>Empresa</h2>${dl([['CNPJ', e.cnpj], ['Razão social', e.razaoSocial], ['Opções de nome', e.nomes.join(' / ')], ['Nome fantasia', e.fantasia], ['Atividade', e.atividade], ['Tipo', TIPO_CONTRAT[e.tipoAtividade]], ['Onde funciona', LOCAL_CONTRAT[e.local]], ['Endereço', [end.logradouro, end.numero, end.complemento, end.bairro, end.municipio && end.municipio + '/' + end.uf, end.cep].filter(Boolean).join(', ')], ['Capital social', e.capital ? brl(e.capital) : ''], ['Faturamento/mês', e.faturamento ? brl(e.faturamento) : ''], ['Funcionários', e.funcionarios], ['Contador atual', e.contadorAtual], ['Observações', e.observacoes]])}</div>
         <div class="card"><h2>${p.socios.length > 1 ? 'Sócios' : 'Sócio / titular'}</h2>${p.socios.map((s) => dl([['Nome', s.nome], ['CPF', fmtCpfC(s.cpf)], ['E-mail', s.email], ['Celular', fmtFoneC(s.telefone)], ['Estado civil', [s.estadoCivil, s.regimeBens].filter(Boolean).join(' · ')], ['Profissão', s.profissao], ['Participação', p.socios.length > 1 ? s.participacao + '%' + (s.administrador ? ' · administrador' : '') : '']])).join('<hr class="hr-contrat">')}</div>

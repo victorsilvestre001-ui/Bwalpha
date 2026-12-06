@@ -253,6 +253,11 @@ const contratacao = require('./contratacao')({ tabelaPrecos, adminOk });
 app.use('/api/contratacao', contratacao.publico);
 app.use('/api/admin/contratacoes', contratacao.admin);
 app.get('/contratar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'contratar.html')));
+// Páginas de venda por ramo (caminhoneiro, comércio, prestador de serviço)
+const paginasRamo = require('./paginas-ramo');
+app.get(Object.keys(paginasRamo.PAGINAS).map((s) => `/${s}`), (req, res) => {
+  res.type('html').send(paginasRamo.render(req.path.slice(1), tabelaPrecos(), SITE));
+});
 app.use('/api/admin/portal', (req, res, next) => {
   if (!adminOk(req)) return res.status(401).json({ erro: 'Senha incorreta.' });
   next();

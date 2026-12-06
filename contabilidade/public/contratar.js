@@ -24,6 +24,8 @@ let S = carrega() || {
   socios: [novoSocio()], docsDepois: [], pedido: null, aceiteTermos: false, aceitePrivacidade: false, concluido: null,
 };
 const planoDaUrl = new URLSearchParams(location.search).get('plano');
+const ramoDaUrl = new URLSearchParams(location.search).get('ramo');
+if (['transporte', 'comercio', 'servico'].includes(ramoDaUrl) && !S.pedido) S.ramo = ramoDaUrl;
 if (planoDaUrl && PLANOS.some((p) => p.id === planoDaUrl) && !S.pedido) { S.plano = planoDaUrl; if (planoDaUrl === 'mensal_mei') S.situacao = 'mei'; }
 
 function carrega() { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } }
@@ -265,7 +267,7 @@ async function chama(caminho, { method = 'GET', body, token } = {}) {
   if (!r.ok) throw new Error(j.erro || 'Não foi possível agora. Tente de novo.');
   return j;
 }
-const dadosEnvio = () => ({ plano: S.plano, situacao: S.situacao, contato: S.contato, empresa: { ...S.empresa, capital: valorNum(S.empresa.capital), faturamento: valorNum(S.empresa.faturamento) }, socios: S.socios, docsDepois: S.docsDepois });
+const dadosEnvio = () => ({ plano: S.plano, situacao: S.situacao, ramo: S.ramo || '', contato: S.contato, empresa: { ...S.empresa, capital: valorNum(S.empresa.capital), faturamento: valorNum(S.empresa.faturamento) }, socios: S.socios, docsDepois: S.docsDepois });
 async function sincroniza() {
   if (S.pedido && S.pedido.token) {
     try { const r = await chama(`/${S.pedido.id}`, { method: 'PUT', body: dadosEnvio(), token: S.pedido.token }); S.pedido = { ...S.pedido, ...r }; return; } catch (err) { if (!/não encontrado/i.test(err.message)) throw err; }

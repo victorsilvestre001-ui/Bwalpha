@@ -46,6 +46,7 @@ function limpaDados(b = {}) {
   return {
     plano: PLANOS.has(b.plano) ? b.plano : 'mensal_simples',
     situacao: SITUACOES.has(b.situacao) ? b.situacao : 'abrir',
+    ramo: ['transporte', 'comercio', 'servico'].includes(b.ramo) ? b.ramo : '',
     contato: { nome: txt(c.nome, 120), email: txt(c.email, 120), telefone: so(c.telefone, 13) },
     empresa: {
       cnpj: so(e.cnpj, 14),

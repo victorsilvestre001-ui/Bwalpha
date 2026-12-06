@@ -23,6 +23,7 @@ const avisos = require('./avisos');
 const vendas = require('./vendas');
 const ncmUtil = require('./ncm');
 const obrigacoes = require('./obrigacoes');
+const ramoUtil = require('./ramo');
 const fs = require('fs');
 const path = require('path');
 const { DADOS_DIR } = require('../pgfn/formato');
@@ -771,6 +772,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
       ultimoTeste: ultimoTeste && { status: ultimoTeste.status, numero: ultimoTeste.numero || '', chaveAcesso: ultimoTeste.chaveAcesso || '', pdf: ultimoTeste.pdf || '', erro: ultimoTeste.erro || '', enviadaEm: ultimoTeste.enviadaEm },
       situacaoFiscal: u.situacaoFiscal ? { em: u.situacaoFiscal.em, regular: u.situacaoFiscal.regular, pendencias: (u.situacaoFiscal.pendencias || []).length, erro: u.situacaoFiscal.erro || '' } : null,
       parcelamentoAtivo: !!(u.parcelamento && u.parcelamento.ativo),
+      ramo: ramoUtil.ramoDe(u),
     };
   }
   const empresasEscritorio = () => db.lista('usuarios', (u) => u.cnpj && !auth.ehDono(u));
@@ -1920,6 +1922,18 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
 
   // DAS do cliente: estimativa do mês e guias liberadas pelo contador
   r.get('/das', auth.exigePlano, (req, res) => res.json({ meses: apuracao.painel(req.usuario, { quantas: 6 }).map(({ ajuste, ...l }) => l) }));
+  // Tela inicial do ramo do cliente (caminhoneiro, comércio, serviço), com os números reais da empresa
+  r.get('/inicio', auth.exigePlano, (req, res) => {
+    try { res.json(ramoUtil.inicio(req.usuario)); } catch (err) { console.error('[inicio]', err.message); res.json({ ...ramoUtil.ramoDe(req.usuario), erro: true }); }
+  });
+  // O escritório fixa o ramo da empresa (ou volta para o automático, pelo CNAE)
+  admin.post('/escritorio/empresas/:id/ramo', express.json(), (req, res) => {
+    const u = empresaDe(req, res);
+    if (!u) return;
+    const ramo = String((req.body || {}).ramo || '');
+    if (ramo && !ramoUtil.RAMOS[ramo]) return res.status(400).json({ erro: 'Ramo inválido: use transporte, comercio ou servico.' });
+    res.json(ramoUtil.ramoDe(db.atualiza('usuarios', u.id, { ramo: ramo || null })));
+  });
   r.use('/analises', analises.portal());
   // ---------- Rotinas automáticas (uma vez por dia) ----------
   // Situação fiscal mensal, guia da parcela do mês e lembretes de vencimento pelo WhatsApp.
