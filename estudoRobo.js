@@ -93,6 +93,11 @@ function simula(ativos, limiteWins, maxCiclos = 0, filtro = null) {
     // ROBO_DESDE (data ISO): só simula as setas a partir dela (ex.: dias em que o robô ficou desligado).
     const desde = Date.parse(process.env.ROBO_DESDE || '');
     if (Number.isFinite(desde)) ops.splice(0, ops.length, ...ops.filter((o) => o.t >= desde));
+    // ROBO_HORAS="0-21": só entra nas setas desse intervalo de horas de Brasília (pedido de 06/12: depois da meia-noite).
+    if (process.env.ROBO_HORAS) {
+        const [ha, hb] = process.env.ROBO_HORAS.split('-').map(Number);
+        ops.splice(0, ops.length, ...ops.filter((o) => { const h = new Date(o.t - 3 * H).getUTCHours(); return h >= ha && h <= hb; }));
+    }
     const dias = {}, ciclos = [], winsEm = {}; // winsEm[dia] = horários em que os ciclos ganharam
     for (const o of ops) {
         const dia = diaRobo(o.t);
