@@ -166,7 +166,7 @@ async function comSeg(tela, atual) {
 async function contaPedidos() {
   try {
     const { pedidos } = await apiContrat('');
-    const n = pedidos.filter((p) => p.status === 'novo').length;
+    const n = pedidos.filter((p) => ['cadastro', 'novo'].includes(p.status)).length;
     $('#contContrat').textContent = n; $('#contContrat').hidden = !n;
   } catch { /* ok */ }
   try {
@@ -1929,7 +1929,7 @@ async function apiContrat(caminho, { method, body } = {}) {
   if (!r.ok) throw new Error(j.erro || 'Erro inesperado');
   return j;
 }
-const ST_CONTRAT = { novo: ['Novo', 'novo'], em_analise: ['Em análise', 'analise'], aguardando_cliente: ['Aguardando cliente', 'espera'], concluido: ['Concluído', 'ok'], cancelado: ['Cancelado', 'cancel'] };
+const ST_CONTRAT = { cadastro: ['Fechou · falta cadastro', 'fechou'], novo: ['Cadastro completo', 'novo'], em_analise: ['Em análise', 'analise'], aguardando_cliente: ['Aguardando cliente', 'espera'], concluido: ['Concluído', 'ok'], cancelado: ['Cancelado', 'cancel'] };
 const SIT_CONTRAT = { abrir: 'Abrir empresa', trocar: 'Trocar de contador', mei: 'MEI' };
 const RAMO_TXT = { transporte: 'Caminhoneiro / transporte', comercio: 'Comércio', servico: 'Prestação de serviço' };
 const LOCAL_CONTRAT = { residencia: 'Na casa do sócio', comercial: 'Ponto comercial', virtual: 'Endereço fiscal/virtual', sem_ponto: 'Sem ponto fixo' };
@@ -1945,7 +1945,7 @@ async function telaContratacoes(id) {
   try { dados = await apiContrat(''); } catch (err) { el.innerHTML = `<div class="vazio">${esc(err.message)}</div>`; return; }
   const { pedidos, planos } = dados;
   if (id) return detalheContratacao(pedidos.find((p) => p.id === id), planos);
-  el.innerHTML = `<div class="cab"><div><h1>Contratações</h1><p>Clientes que contrataram pelo site, com os dados da empresa e os documentos.</p></div></div>
+  el.innerHTML = `<div class="cab"><div><h1>Contratações</h1><p>Clientes que fecharam o plano pelo site. Depois de fechar, o cliente completa o cadastro com os dados da empresa e os documentos.</p></div></div>
     <div class="card sem-pad"><table class="tabela"><thead><tr><th>Protocolo</th><th>Cliente</th><th>Plano</th><th>Situação</th><th>Documentos</th><th>Status</th></tr></thead><tbody>
     ${pedidos.map((p) => { const obrig = p.documentos.filter((d) => d.obrigatorio); const tem = obrig.filter((d) => p.arquivos.some((a) => a.doc === d.id)).length; return `<tr class="clicavel" data-id="${p.id}">
       <td><b>${esc(p.protocolo)}</b><br><small>${new Date(p.criadoEm).toLocaleString('pt-BR')}</small></td>
@@ -1965,7 +1965,7 @@ function detalheContratacao(p, planos) {
   const dl = (pares) => `<dl class="dl-contrat">${pares.filter(([, v]) => v || v === 0).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   el.innerHTML = `<div class="cab"><div><a href="#/contratacoes" class="voltar">${icone('volta')} Contratações</a><h1>${esc(e.razaoSocial || e.nomes[0] || p.contato.nome)}</h1><p>Protocolo <b>${esc(p.protocolo)}</b> · ${new Date(p.criadoEm).toLocaleString('pt-BR')} · ${stC(p.status)}</p></div>
       <div class="acoes-contrat"><select id="stContrat">${Object.entries(ST_CONTRAT).map(([k, [t]]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <a class="btn ouro" target="_blank" rel="noopener" href="https://wa.me/55${esc(p.contato.telefone)}?text=${encodeURIComponent('Olá, ' + p.contato.nome.split(' ')[0] + '! Recebemos seu pedido de contratação (protocolo ' + p.protocolo + ').')}">WhatsApp do cliente</a></div></div>
+      <a class="btn ouro" target="_blank" rel="noopener" href="https://wa.me/55${esc(p.contato.telefone)}?text=${encodeURIComponent('Olá, ' + p.contato.nome.split(' ')[0] + '! ' + (p.status === 'cadastro' ? 'Obrigado por fechar o plano com a Kontta (protocolo ' + p.protocolo + '). Falta só o cadastro da empresa: pode completar na página de contratação ou mandar os dados e documentos aqui mesmo.' : 'Recebemos seu cadastro (protocolo ' + p.protocolo + ').'))}">WhatsApp do cliente</a></div></div>
     <div class="grade-2">
       <div>
         <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Ramo', RAMO_TXT[p.ramo]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip]])}</div>

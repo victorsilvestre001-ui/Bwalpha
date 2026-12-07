@@ -23,7 +23,13 @@ a { color: var(--marca); }
 .cab p { margin: 6px 0 0; color: var(--suave); }
 
 /* etapas */
-.passos { list-style: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; counter-reset: p; }
+.passos { list-style: none; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; counter-reset: p; }
+.passos li.parte2 { margin-left: 10px; }
+.passos li.parte2::after { content: ''; position: absolute; top: -4px; left: -10px; width: 2px; height: 14px; border-radius: 2px; background: var(--suave); opacity: .5; }
+.parte { margin: -6px 0 16px; font-size: .9rem; color: var(--suave); }
+.parte b { color: var(--marca); }
+.fechado { display: flex; gap: 12px; align-items: flex-start; background: #e9faf3; color: #1e7a4f; border-radius: 14px; padding: 14px 16px; margin-bottom: 20px; font-size: .95rem; }
+.fechado .ic { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--menta); color: #fff; display: grid; place-items: center; }
 .passos li { position: relative; padding-top: 14px; font-size: .82rem; font-weight: 700; color: var(--suave); }
 .passos li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; border-radius: 6px; background: var(--borda); }
 .passos li.feito::before, .passos li.atual::before { background: var(--menta); }
@@ -56,7 +62,7 @@ a { color: var(--marca); }
 /* campos */
 .grade { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px 16px; }
 .c12 { grid-column: span 12; } .c8 { grid-column: span 8; } .c6 { grid-column: span 6; } .c4 { grid-column: span 4; } .c3 { grid-column: span 3; }
-@media (max-width: 640px) { .c8, .c6, .c4 { grid-column: span 12; } .c3 { grid-column: span 6; } .passos li span { display: none; } }
+@media (max-width: 640px) { .c8, .c6, .c4 { grid-column: span 12; } .c3 { grid-column: span 6; } .passos li span { display: none; } .passos { gap: 5px; } .passos li { font-size: 0; } .passos li.parte2 { margin-left: 6px; } .passos li.parte2::after { left: -6px; } }
 .campo { display: flex; flex-direction: column; gap: 6px; }
 .campo > span { font-size: .86rem; font-weight: 700; }
 .campo > span em { font-style: normal; color: var(--suave); font-weight: 500; }
@@ -128,6 +134,7 @@ a { color: var(--marca); }
 .rev-cab .i { width: 14px; height: 14px; }
 .rev dl { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 4px 14px; margin: 0; font-size: .9rem; }
 .rev dt { color: var(--suave); } .rev dd { margin: 0; font-weight: 600; word-break: break-word; }
+@media (max-width: 640px) { .rev dl { grid-template-columns: 1fr; gap: 0; } .rev dd { margin-bottom: 8px; } }
 .contrato { background: var(--marca); color: #fff; border-radius: 20px; padding: 22px 24px; margin-top: 18px; }
 .contrato h3 { font-size: 1.1rem; margin-bottom: 10px; }
 .contrato ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: .93rem; color: #d7efe7; }

@@ -399,6 +399,9 @@ html.js .entra { animation: entra .9s cubic-bezier(.22,1,.36,1) var(--atraso, 0s
 .carencia { margin-top: 56px; background: var(--card); border: 2px solid var(--destaque); border-radius: 24px; padding: 40px clamp(20px, 4vw, 48px); scroll-margin-top: 90px; }
 .carencia-topo { max-width: 760px; }
 .carencia-topo h3 { font-size: clamp(1.4rem, 2.6vw, 1.9rem); margin: 8px 0 10px; }
+.como-contratar { margin-top: 36px; }
+.como-contratar h3 { margin: 0; text-align: center; font-size: 1.35rem; }
+.como-contratar .carencia-passos { margin: 18px 0 0; }
 .carencia-passos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 28px 0; }
 .carencia-passos > div { background: rgba(13,59,68,.04); border-radius: 16px; padding: 20px; }
 .carencia-passos b { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--marca); color: #fff; font-weight: 800; }

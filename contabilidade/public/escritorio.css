@@ -515,7 +515,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--marca-2); box-sh
 
 /* Contratações pelo site */
 .st-contrat { display: inline-block; font-size: .74rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #eef1f4; color: var(--suave); white-space: nowrap; }
-.st-contrat.novo { background: #fff3d6; color: #8a5a00; } .st-contrat.analise { background: #e3effd; color: #1d5fa8; } .st-contrat.espera { background: #fde9e6; color: #b0412d; } .st-contrat.ok { background: #e1f6ee; color: #11795a; }
+.st-contrat.novo { background: #fff3d6; color: #8a5a00; } .st-contrat.analise { background: #e3effd; color: #1d5fa8; } .st-contrat.espera { background: #fde9e6; color: #b0412d; } .st-contrat.ok { background: #e1f6ee; color: #11795a; } .st-contrat.fechou { background: #ece6fd; color: #5b3cc4; }
 .dl-contrat { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 6px 14px; margin: 12px 0 0; font-size: .9rem; }
 .dl-contrat dt { color: var(--suave); } .dl-contrat dd { margin: 0; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
 .hr-contrat { border: 0; border-top: 1px solid var(--borda); margin: 14px 0 2px; }

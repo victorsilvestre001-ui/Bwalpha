@@ -1,5 +1,6 @@
-// Contratação do plano mensal pelo site: o cliente preenche os dados da empresa e dos sócios,
-// envia os documentos e aceita a carência. Tudo fica no volume (DADOS_DIR/contratacoes/<id>/),
+// Contratação do plano mensal pelo site, em duas partes:
+// 1) o cliente escolhe o plano, informa o contato e fecha o contrato (status "cadastro");
+// 2) depois de fechado, completa o cadastro: empresa, sócios e documentos (status "novo"). Tudo fica no volume (DADOS_DIR/contratacoes/<id>/),
 // fora da pasta pública; só o painel do escritório lê os documentos.
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +16,9 @@ const MAX_ARQUIVOS = 40;
 const TIPOS = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic', 'image/heif': '.heif' };
 const PLANOS = new Set(['mensal_mei', 'mensal_simples', 'mensal_presumido']);
 const SITUACOES = new Set(['abrir', 'trocar', 'mei']);
-const STATUS = new Set(['rascunho', 'novo', 'em_analise', 'aguardando_cliente', 'concluido', 'cancelado']);
+const EDITAVEL = new Set(['rascunho', 'cadastro']);
+const ARQUIVOS_ABERTOS = new Set(['rascunho', 'cadastro', 'aguardando_cliente']);
+const STATUS = new Set(['rascunho', 'cadastro', 'novo', 'em_analise', 'aguardando_cliente', 'concluido', 'cancelado']);
 
 const txt = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const so = (v, max = 20) => String(v || '').replace(/\D/g, '').slice(0, max);
@@ -124,8 +127,11 @@ module.exports = function contratacao({ tabelaPrecos, adminOk }) {
   publico.put('/:id', (req, res) => {
     const p = le(req.params.id);
     if (!tokenOk(p, req.get('x-token'))) return res.status(404).json({ erro: 'Pedido não encontrado.' });
-    if (p.status !== 'rascunho') return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
-    Object.assign(p, limpaDados(req.body), { atualizadoEm: new Date().toISOString() });
+    if (!EDITAVEL.has(p.status)) return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
+    const novos = limpaDados(req.body);
+    // Depois de fechado, plano, situação e contato ficam como foram aceitos
+    if (p.status !== 'rascunho') Object.assign(novos, { plano: p.plano, situacao: p.situacao, ramo: p.ramo, contato: p.contato });
+    Object.assign(p, novos, { atualizadoEm: new Date().toISOString() });
     grava(p);
     res.json(resumoPublico(p));
   });
@@ -134,7 +140,7 @@ module.exports = function contratacao({ tabelaPrecos, adminOk }) {
   publico.post('/:id/arquivos', limiteArquivo, express.raw({ type: () => true, limit: MAX_ARQUIVO }), (req, res) => {
     const p = le(req.params.id);
     if (!tokenOk(p, req.get('x-token'))) return res.status(404).json({ erro: 'Pedido não encontrado.' });
-    if (!['rascunho', 'aguardando_cliente'].includes(p.status)) return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
+    if (!ARQUIVOS_ABERTOS.has(p.status)) return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
     const tipo = String(req.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const ext = TIPOS[tipo];
     if (!ext) return res.status(415).json({ erro: 'Envie PDF ou foto (JPG, PNG, HEIC).' });
@@ -153,19 +159,20 @@ module.exports = function contratacao({ tabelaPrecos, adminOk }) {
   publico.delete('/:id/arquivos/:arq', (req, res) => {
     const p = le(req.params.id);
     if (!tokenOk(p, req.get('x-token'))) return res.status(404).json({ erro: 'Pedido não encontrado.' });
-    if (!['rascunho', 'aguardando_cliente'].includes(p.status)) return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
+    if (!ARQUIVOS_ABERTOS.has(p.status)) return res.status(409).json({ erro: 'Este pedido já foi enviado.' });
     const a = p.arquivos.find((x) => x.id === req.params.arq);
     if (a) { fs.rmSync(path.join(pastaDe(p.id), a.id + a.ext), { force: true }); p.arquivos = p.arquivos.filter((x) => x !== a); grava(p); }
     res.json(resumoPublico(p));
   });
 
-  // Envio final com o aceite do contrato
+  // Parte 1: fecha o contrato (plano + contato + aceite). O cadastro vem depois.
   publico.post('/:id/concluir', (req, res) => {
     const p = le(req.params.id);
     if (!tokenOk(p, req.get('x-token'))) return res.status(404).json({ erro: 'Pedido não encontrado.' });
     if (p.status !== 'rascunho') return res.json(resumoPublico(p));
     const b = req.body || {};
     Object.assign(p, limpaDados({ ...p, ...b }));
+    if (p.contato.nome.split(/\s+/).length < 2 || p.contato.telefone.length < 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.contato.email)) return res.status(400).json({ erro: 'Informe nome completo, WhatsApp com DDD e e-mail.' });
     if (!b.aceiteTermos || !b.aceitePrivacidade) return res.status(400).json({ erro: 'Para enviar, aceite as condições do contrato e a política de privacidade.' });
     const { escritorio, servicos } = tabelaPrecos();
     const plano = servicos[p.plano] || {};
@@ -177,11 +184,35 @@ module.exports = function contratacao({ tabelaPrecos, adminOk }) {
       carenciaMeses: comCarencia ? Number(escritorio.carenciaMeses) || 12 : 0,
       aberturaGratis: comCarencia, valorAbertura: comCarencia ? abertura.valor || 0 : 0,
     };
-    p.status = 'novo';
+    p.status = 'cadastro';
     p.atualizadoEm = p.aceite.em;
-    p.historico.push({ em: p.aceite.em, texto: 'Pedido enviado pelo cliente' });
+    p.historico.push({ em: p.aceite.em, texto: 'Contrato fechado pelo cliente. Falta o cadastro da empresa.' });
     grava(p);
-    console.log('[contratacao] novo pedido', p.protocolo, p.plano, p.situacao);
+    console.log('[contratacao] contrato fechado', p.protocolo, p.plano, p.situacao);
+    res.json(resumoPublico(p));
+  });
+
+  // Parte 2: o cliente termina o cadastro (empresa, sócios e documentos) e manda para a equipe
+  publico.post('/:id/cadastro', (req, res) => {
+    const p = le(req.params.id);
+    if (!tokenOk(p, req.get('x-token'))) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+    if (p.status === 'rascunho') return res.status(409).json({ erro: 'Feche o contrato antes de enviar o cadastro.' });
+    if (p.status !== 'cadastro') return res.json(resumoPublico(p));
+    const b = req.body || {};
+    const novos = limpaDados({ ...p, ...b });
+    Object.assign(p, novos, { plano: p.plano, situacao: p.situacao, ramo: p.ramo, contato: p.contato });
+    const e = p.empresa;
+    if (e.atividade.length < 10 || !(p.situacao === 'abrir' ? e.nomes.length : e.cnpj.length === 14)) return res.status(400).json({ erro: 'Complete os dados da empresa.' });
+    if (!p.socios.length || p.socios.some((s) => !s.nome || s.cpf.length !== 11)) return res.status(400).json({ erro: 'Complete os dados dos sócios.' });
+    const falta = documentosPedidos(p).find((d) => d.obrigatorio && !p.arquivos.some((a) => a.doc === d.id) && !p.docsDepois.includes(d.id));
+    if (falta) return res.status(400).json({ erro: `Falta: ${falta.nome}. Envie ou marque "envio depois".` });
+    const agora = new Date().toISOString();
+    p.status = 'novo';
+    p.cadastroEm = agora;
+    p.atualizadoEm = agora;
+    p.historico.push({ em: agora, texto: 'Cadastro da empresa enviado pelo cliente' });
+    grava(p);
+    console.log('[contratacao] cadastro completo', p.protocolo);
     res.json(resumoPublico(p));
   });
 

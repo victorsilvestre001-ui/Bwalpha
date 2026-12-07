@@ -16,7 +16,7 @@ const PAGINAS = {
       ['Perco tempo parado para conseguir nota do frete.', 'Você manda origem, destino, contratante e valor pelo app. A equipe emite e a nota volta para você.'],
       ['Sempre esqueço guia e declaração.', 'A guia do mês chega no seu WhatsApp e a declaração anual do MEI já está inclusa no plano.'],
     ],
-    passos: [['Contrata pelo celular', 'Manda CNH, comprovante de residência e os dados da atividade em 5 minutos.'], ['A gente regulariza', 'Abre ou ajusta seu MEI Caminhoneiro (ou empresa no Simples) e cuida dos registros.'], ['Você só roda', 'Pede nota, paga a guia e fala com o contador pelo app.']],
+    passos: [['Fecha o plano pelo celular', 'Em 2 minutos. Depois manda CNH, comprovante de residência e os dados da atividade.'], ['A gente regulariza', 'Abre ou ajusta seu MEI Caminhoneiro (ou empresa no Simples) e cuida dos registros.'], ['Você só roda', 'Pede nota, paga a guia e fala com o contador pelo app.']],
     planos: [['mensal_mei', 'MEI Caminhoneiro', 'Para o autônomo com um caminhão, faturando até R$ 251.600 por ano.'], ['mensal_simples', 'Transportadora no Simples', 'Para quem passou do limite do MEI ou tem mais caminhões e motoristas.']],
     faq: [
       ['Caminhoneiro pode ser MEI?', 'Pode. Existe o MEI Caminhoneiro (Transportador Autônomo de Cargas), com limite de R$ 251.600 por ano, bem maior que o do MEI comum.'],
@@ -37,7 +37,7 @@ const PAGINAS = {
       ['Fornecedor manda nota e eu perco.', 'Com o certificado digital conectado, as notas de compra no seu CNPJ chegam sozinhas e ficam guardadas.'],
       ['Emitir cupom é complicado e caro.', 'Você vende e emite o cupom ou a nota pelo próprio app, no celular ou no computador do balcão.'],
     ],
-    passos: [['Contrata pelo celular', 'Manda os documentos e os dados da loja em 5 minutos.'], ['A gente organiza', 'Abre ou assume sua empresa e liga a emissão de cupom e o certificado.'], ['Você acompanha', 'Vendas, compras, imposto e folha no app, com contador pelo WhatsApp.']],
+    passos: [['Fecha o plano pelo celular', 'Em 2 minutos. Depois manda os dados da loja e os documentos por foto.'], ['A gente organiza', 'Abre ou assume sua empresa e liga a emissão de cupom e o certificado.'], ['Você acompanha', 'Vendas, compras, imposto e folha no app, com contador pelo WhatsApp.']],
     planos: [['mensal_simples', 'Comércio no Simples Nacional', 'Para loja, mercado, distribuidora e comércio em geral.'], ['mensal_mei', 'Comércio MEI', 'Para quem está começando e fatura até R$ 81 mil por ano.']],
     faq: [
       ['Consigo emitir cupom fiscal pelo app?', 'Sim. O app emite cupom (NFC-e) e nota (NF-e) depois que a equipe configura sua empresa e o certificado.'],
@@ -58,7 +58,7 @@ const PAGINAS = {
       ['Emitir nota na prefeitura é um sofrimento.', 'No app você escolhe o cliente, o valor e a descrição. Os clientes frequentes ficam salvos.'],
       ['Perco cliente por demorar a mandar orçamento.', 'Monte o orçamento no app e mande o link pelo WhatsApp. O cliente aprova com um toque.'],
     ],
-    passos: [['Contrata pelo celular', 'Manda os documentos e conta o que você faz.'], ['A gente enquadra', 'Escolhemos a atividade e o pró-labore que deixam o imposto mais baixo.'], ['Você emite e recebe', 'Nota e orçamento pelo app, imposto pronto e contador pelo WhatsApp.']],
+    passos: [['Fecha o plano pelo celular', 'Em 2 minutos. Depois conta o que você faz e manda os documentos por foto.'], ['A gente enquadra', 'Escolhemos a atividade e o pró-labore que deixam o imposto mais baixo.'], ['Você emite e recebe', 'Nota e orçamento pelo app, imposto pronto e contador pelo WhatsApp.']],
     planos: [['mensal_simples', 'Serviços no Simples Nacional', 'Para quem fatura acima do MEI ou tem atividade que não pode ser MEI.'], ['mensal_mei', 'Serviços MEI', 'Para quem está começando, com atividade permitida no MEI.']],
     faq: [
       ['O que é Fator R?', 'É uma conta do Simples: quando o pró-labore e a folha somam 28% ou mais do faturamento, muitos serviços saem do Anexo V (a partir de 15,5%) e vão para o Anexo III (a partir de 6%).'],
