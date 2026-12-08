@@ -78,7 +78,7 @@ const ICONES = `<svg width="0" height="0" style="position:absolute" aria-hidden=
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-zap" viewBox="0 0 24 24"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/></symbol>
 </svg>`;
-const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="14" fill="#05261c"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="#05261c"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#2fd39a" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
 
 function render(slug, tabela, site = '') {

@@ -24,8 +24,8 @@ const PLANOS = [
   { id: 'mensal_presumido', titulo: 'Lucro Presumido', desc: 'Para empresas que faturam mais' },
 ];
 
-// Logo Kontaby: K em branco com a perna de baixo virando um ✓ verde (empresa em dia).
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Logo Kontaby: balão de conversa com um ✓ verde (atendimento pelo WhatsApp, empresa em dia).
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><path class="fundo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#2fd39a" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function linkZap(texto) {
   const n = config.escritorio.whatsapp || '';
