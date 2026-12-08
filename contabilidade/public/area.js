@@ -23,7 +23,7 @@ function tela(id) { ['telaEntrada', 'telaPlanos', 'telaApp'].forEach((t) => { $(
 
 fetch('/api/config').then((r) => r.json()).then((c) => {
   escritorio = c.escritorio || {};
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`; });
 }).catch(() => {});
 
 // ---------- Entrada ----------
@@ -436,7 +436,7 @@ async function abaNotas(mensagem) {
       if (motivo === null) return;
       try {
         const r = await api(`/notas/${x.id}/cancelar`, { method: 'POST', body: { justificativa: motivo } });
-        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe Kontta.`, tipo: 'ok' });
+        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe Kontaby.`, tipo: 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); }
     }));
     if (mensagem) msgNota(mensagem.texto, mensagem.tipo);
@@ -551,10 +551,10 @@ async function geraRascunho(ev) {
         const r = await api(`/notas/${nota.id}/emitir`, { method: 'POST' });
         const st = r.nota.status;
         const texto = {
-          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe Kontta emite a nota e o PDF aparece aqui em "Minhas notas".`,
+          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe Kontaby emite a nota e o PDF aparece aqui em "Minhas notas".`,
           processando: `${icone('check')} <b>Nota enviada para a prefeitura.</b> Em instantes ela aparece como emitida, com o PDF.`,
           emitida: `${icone('check')} <b>Nota emitida!</b> O PDF está em "Minhas notas".`,
-          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a Kontta no WhatsApp.`,
+          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a Kontaby no WhatsApp.`,
         }[st] || 'Pedido enviado.';
         abaNotas({ texto, tipo: st === 'erro' ? 'erro' : 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); $('#confirmaNota').disabled = false; }
@@ -867,7 +867,7 @@ async function cardCertificado() {
     <form id="formCert" class="grade-form">
       <label class="campo"><span>Arquivo do certificado</span><input type="file" id="certArq" accept=".pfx,.p12" required></label>
       <label class="campo"><span>Senha do certificado</span><input type="password" id="certSenha" required autocomplete="off"></label>
-      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.razaoSocial || escritorio.nome || 'Kontta')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
+      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.razaoSocial || escritorio.nome || 'Kontaby')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
       <div class="cheio"><button class="btn azul">Conectar certificado</button> <span id="certMsg"></span></div>
     </form>
     <p class="sub" style="font-size:.85rem">Vem automático: notas de compra dos últimos 90 dias e todas as novas, e notas de serviço do padrão nacional. Notas de venda antigas e de loja (NFC-e) continuam pelo envio do arquivo .zip.</p>`;

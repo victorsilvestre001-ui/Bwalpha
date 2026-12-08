@@ -1,8 +1,8 @@
 {
-  "packageId": "br.com.kontta.app",
+  "packageId": "br.com.kontaby.app",
   "host": "site-production-3edd.up.railway.app",
-  "name": "Kontta · Contabilidade digital",
-  "launcherName": "Kontta",
+  "name": "Kontaby · Contabilidade digital",
+  "launcherName": "Kontaby",
   "display": "standalone",
   "orientation": "portrait",
   "themeColor": "#0d3b44",
@@ -18,8 +18,8 @@
   "maskableIconUrl": "https://site-production-3edd.up.railway.app/img/app-512-maskable.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
-    "path": "./kontta-upload.keystore",
-    "alias": "kontta"
+    "path": "./kontaby-upload.keystore",
+    "alias": "kontaby"
   },
   "appVersionName": "1.0.0",
   "appVersionCode": 1,

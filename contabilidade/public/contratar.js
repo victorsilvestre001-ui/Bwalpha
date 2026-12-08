@@ -199,7 +199,7 @@ function etapaContrato() {
   </ul></div>
   <div class="aceites">
     <label class="marcar"><input type="checkbox" data-k="aceiteTermos" ${S.aceiteTermos ? 'checked' : ''}><span>Li e concordo com as condições acima. Sei que o contrato completo chega para eu assinar antes de qualquer cobrança.</span></label>
-    <label class="marcar"><input type="checkbox" data-k="aceitePrivacidade" ${S.aceitePrivacidade ? 'checked' : ''}><span>Autorizo a Kontta a usar meus dados e documentos para prestar o serviço, conforme a <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
+    <label class="marcar"><input type="checkbox" data-k="aceitePrivacidade" ${S.aceitePrivacidade ? 'checked' : ''}><span>Autorizo a Kontaby a usar meus dados e documentos para prestar o serviço, conforme a <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a>.</span></label>
   </div>
   <div class="navega"><button type="button" class="btn leve" data-volta>${ic('volta')}Voltar</button><button type="button" class="btn" id="fechar">${ic('check')}Fechar o plano</button></div>`;
 }

@@ -105,7 +105,7 @@ function render(slug, tabela, site = '') {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(p.titulo)} · ${esc(escritorio.nome || 'Kontta')}</title>
+<title>${esc(p.titulo)} · ${esc(escritorio.nome || 'Kontaby')}</title>
 <meta name="description" content="${esc(p.descricao)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(p.titulo)}">
@@ -123,7 +123,7 @@ function render(slug, tabela, site = '') {
 <body>
 ${ICONES}
 <header class="lp-topo"><div class="lp-wrap">
-  <nav class="lp-nav"><a class="lp-marca" href="/">${LOGO}<b>kon<i>tt</i>a</b></a><a class="lp-zap" href="${zap(`Olá! Vi a página de ${p.chip.toLowerCase()} e quero tirar uma dúvida.`)}" target="_blank" rel="noopener">${ic('zap')} Falar no WhatsApp</a></nav>
+  <nav class="lp-nav"><a class="lp-marca" href="/">${LOGO}<b>konta<i>by</i></b></a><a class="lp-zap" href="${zap(`Olá! Vi a página de ${p.chip.toLowerCase()} e quero tirar uma dúvida.`)}" target="_blank" rel="noopener">${ic('zap')} Falar no WhatsApp</a></nav>
   <div class="lp-hero"><div>
     <span class="lp-chip">${ic(p.icone)} ${esc(p.chip)}</span>
     <h1>${p.h1}</h1>

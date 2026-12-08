@@ -114,7 +114,7 @@ fetch('/api/orcamento-publico/' + encodeURIComponent(token)).then((r) => r.json(
       : `<label>Seu nome <input id="rNome" maxlength="120" placeholder="Quem está respondendo"></label>
          <div class="acoes"><button class="aceitar" data-acao="aprovar">Aprovar orçamento</button><button class="recusar" data-acao="recusar">Recusar</button></div>`}</div>
     <div class="acoes"><button class="imprimir" onclick="print()">Imprimir / salvar em PDF</button>${zap ? `<a class="falar" href="${zap}" target="_blank" rel="noopener">Falar no WhatsApp</a>` : ''}</div>
-    <p class="rodape">Orçamento gerado pela Área do Cliente Kontta.</p>`;
+    <p class="rodape">Orçamento gerado pela Área do Cliente Kontaby.</p>`;
   document.querySelectorAll('[data-acao]').forEach((b) => b.addEventListener('click', async () => {
     const acao = b.dataset.acao;
     const motivo = acao === 'recusar' ? (prompt('Quer contar o motivo? (opcional)') || '') : '';

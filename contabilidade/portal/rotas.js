@@ -292,7 +292,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
     const html = `<p>Nota fiscal de serviço emitida.</p>
       <p><b>Número:</b> ${esc(n.numero || '—')}<br><b>Prestador:</b> ${esc(prestador)}<br><b>Tomador:</b> ${esc(n.tomador.nome)}<br><b>Valor:</b> ${brl(n.valor)}<br><b>Serviço:</b> ${esc(n.descricao)}</p>
       <p>${n.pdf ? `<a href="${esc(n.pdf)}">Abrir a nota (PDF)</a>` : ''}${n.chaveAcesso ? `<br><small>Chave de acesso: ${esc(n.chaveAcesso)}</small>` : ''}</p>
-      <p>${esc(escritorio.nome || 'Kontta')}</p>`;
+      <p>${esc(escritorio.nome || 'Kontaby')}</p>`;
     const r = await canais.enviaEmail({ para, assunto: `NFS-e ${n.numero ? 'nº ' + n.numero + ' ' : ''}emitida · ${prestador} → ${n.tomador.nome} · ${brl(n.valor)}`, html, anexos });
     db.atualiza('notas', n.id, { entrega: { ok: r.ok, para, erro: r.erro || '', em: new Date().toISOString() } });
   }
@@ -425,7 +425,7 @@ module.exports = function rotasPortal({ analisa, buscaEmpresa, tabelaPrecos, ass
         return descarta(n, { erro: err.message, numeroDps, enviadaEm: agora });
       }
     }
-    // Sem integração ativa: entra na fila da equipe Kontta, que emite e anexa o PDF
+    // Sem integração ativa: entra na fila da equipe Kontaby, que emite e anexa o PDF
     return db.atualiza('notas', n.id, { status: 'fila', enviadaEm: agora });
   }
 

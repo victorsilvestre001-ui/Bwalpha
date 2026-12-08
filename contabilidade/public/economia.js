@@ -14,7 +14,7 @@ const mascara = (v) => { const c = v.replace(/\D/g, '').slice(0, 14); return c.r
 
 fetch('/api/config').then((r) => r.json()).then((c) => {
   escritorio = c.escritorio || {};
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`; });
   $$('[data-e]').forEach((el) => { el.textContent = { nome: escritorio.nome, razao: escritorio.razaoSocial, cnpj: escritorio.cnpj }[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Quero saber se minha empresa pode recuperar impostos.'); });
   if (escritorio.recuperacaoHonorario) $('#textoHonorario').textContent = escritorio.recuperacaoHonorario;

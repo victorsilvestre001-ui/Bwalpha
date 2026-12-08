@@ -111,7 +111,7 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   const digitais = String(process.env.ANDROID_SHA256 || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
   res.json(digitais.length ? [{
     relation: ['delegate_permission/common.handle_all_urls'],
-    target: { namespace: 'android_app', package_name: process.env.ANDROID_PACKAGE || 'br.com.kontta.app', sha256_cert_fingerprints: digitais },
+    target: { namespace: 'android_app', package_name: process.env.ANDROID_PACKAGE || 'br.com.kontaby.app', sha256_cert_fingerprints: digitais },
   }] : []);
 });
 

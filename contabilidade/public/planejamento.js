@@ -15,7 +15,7 @@ const linkZap = (texto) => `https://wa.me/${config.escritorio.whatsapp || ''}${t
 fetch('/api/config').then((r) => r.json()).then((c) => {
   config = c;
   const e = c.escritorio || {};
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`; });
   $$('[data-e]').forEach((el) => { el.textContent = { nome: e.nome, razao: e.razaoSocial, cnpj: e.cnpj }[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Vim pelo simulador de impostos do site.'); });
 }).catch(() => {});
@@ -171,7 +171,7 @@ function mostraResultado(r) {
       <h2>O que fazer agora</h2>
       <ol class="proximos">${proximos.map((p) => `<li>${p}</li>`).join('')}</ol>
       <div class="cta-final">
-        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da Kontta confere os números reais e faz o planejamento completo.</span></div>
+        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da Kontaby confere os números reais e faz o planejamento completo.</span></div>
         <button class="btn" id="queroPlano">Quero o planejamento ${icone('seta')}</button>
       </div>
       <details class="premissas" style="margin-top:18px"><summary>Como calculamos (premissas)</summary>

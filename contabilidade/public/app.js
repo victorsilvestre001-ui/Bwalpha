@@ -24,7 +24,7 @@ const PLANOS = [
   { id: 'mensal_presumido', titulo: 'Lucro Presumido', desc: 'Para empresas que faturam mais' },
 ];
 
-// Logo Kontta: K em branco com a perna de baixo virando um ✓ verde (empresa em dia).
+// Logo Kontaby: K em branco com a perna de baixo virando um ✓ verde (empresa em dia).
 const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><rect class="fundo" x="1" y="1" width="46" height="46" rx="14"/><path d="M16.5 12.5v23" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M31.5 12.5 19.5 24.2" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/><path d="M22.6 27.2l5.2 6.3L36 17.8" stroke="#2fd39a" stroke-width="4.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function linkZap(texto) {
@@ -45,7 +45,7 @@ function aplicaConfig() {
   $$('[data-logo]').forEach((el) => {
     el.innerHTML = e.logoUrl
       ? `<img src="${esc(e.logoUrl)}" alt="${esc(e.nome)}">`
-      : `${LOGO_SVG}<span class="wm"><b>kon<i>tt</i>a</b><small>Contabilidade digital</small></span>`;
+      : `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`;
   });
   const valores = { nome: e.nome, razao: e.razaoSocial, email: e.email, cidade: e.cidade, cnpj: e.cnpj, fone: fone(e.whatsapp), desde: e.fundacao };
   $$('[data-e]').forEach((el) => { el.textContent = valores[el.dataset.e] || ''; });
