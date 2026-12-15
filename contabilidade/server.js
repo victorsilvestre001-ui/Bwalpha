@@ -249,7 +249,7 @@ app.use('/api/portal', portal.portal);
 app.use('/api/orcamento-publico', portal.publico);
 app.use('/api/asaas/webhook', webhookAsaas);
 // Contratação do plano mensal pelo site (dados da empresa, sócios e documentos)
-const contratacao = require('./contratacao')({ tabelaPrecos, adminOk });
+const contratacao = require('./contratacao')({ tabelaPrecos, adminOk, site: SITE, buscaCnpj: async (c) => (await analisa(c)).empresa });
 app.use('/api/contratacao', contratacao.publico);
 app.use('/api/admin/contratacoes', contratacao.admin);
 app.get('/contratar', (req, res) => res.sendFile(path.join(__dirname, 'public', 'contratar.html')));

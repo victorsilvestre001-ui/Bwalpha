@@ -78,4 +78,20 @@ async function enviaModelo({ numero, modelo, variaveis = [], documento }) {
   return { ok: true };
 }
 
-module.exports = { emailAtivo, whatsappAtivo, whatsappBase, enviaEmail, enviaWhatsapp, enviaModelo, limpaVar, _setTransporteWhats: (f) => { transporteWhats = f || ((url, o) => fetch(url, o)); } };
+// Código de uso único (assinatura do contrato): modelo da categoria "Autenticação" na Meta, com botão de copiar.
+const codigoWhatsappAtivo = () => whatsappBase() && !!process.env.WHATSAPP_TPL_CODIGO;
+async function enviaCodigoWhatsapp({ numero, codigo }) {
+  if (!codigoWhatsappAtivo()) return { ok: false, erro: 'WhatsApp não configurado' };
+  const para = String(numero || '').replace(/\D/g, '');
+  const param = [{ type: 'text', text: String(codigo) }];
+  const res = await transporteWhats(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_ID}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: para.length > 11 ? para : `55${para}`, type: 'template', template: { name: process.env.WHATSAPP_TPL_CODIGO, language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'pt_BR' }, components: [{ type: 'body', parameters: param }, { type: 'button', sub_type: 'url', index: '0', parameters: param }] } }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) return { ok: false, erro: `WhatsApp ${res.status}: ${(await res.text()).slice(0, 200)}` };
+  return { ok: true };
+}
+
+module.exports = { codigoWhatsappAtivo, enviaCodigoWhatsapp, emailAtivo, whatsappAtivo, whatsappBase, enviaEmail, enviaWhatsapp, enviaModelo, limpaVar, _setTransporteWhats: (f) => { transporteWhats = f || ((url, o) => fetch(url, o)); } };

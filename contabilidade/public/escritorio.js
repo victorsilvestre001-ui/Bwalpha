@@ -1946,6 +1946,7 @@ async function telaContratacoes(id) {
   const { pedidos, planos } = dados;
   if (id) return detalheContratacao(pedidos.find((p) => p.id === id), planos);
   el.innerHTML = `<div class="cab"><div><h1>Contratações</h1><p>Clientes que fecharam o plano pelo site. Depois de fechar, o cliente completa o cadastro com os dados da empresa e os documentos.</p></div></div>
+    <div class="card" id="contratoAuto"><h2>Contrato automático</h2><p class="suave">Carregando…</p></div>
     <div class="card sem-pad"><table class="tabela"><thead><tr><th>Protocolo</th><th>Cliente</th><th>Plano</th><th>Situação</th><th>Documentos</th><th>Status</th></tr></thead><tbody>
     ${pedidos.map((p) => { const obrig = p.documentos.filter((d) => d.obrigatorio); const tem = obrig.filter((d) => p.arquivos.some((a) => a.doc === d.id)).length; return `<tr class="clicavel" data-id="${p.id}">
       <td><b>${esc(p.protocolo)}</b><br><small>${new Date(p.criadoEm).toLocaleString('pt-BR')}</small></td>
@@ -1956,6 +1957,44 @@ async function telaContratacoes(id) {
       <td>${stC(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="vazio">Nenhuma contratação ainda. Quando um cliente contratar pelo site, ela aparece aqui.</td></tr>'}
     </tbody></table></div>`;
   $$('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => { location.hash = '#/contratacoes/' + tr.dataset.id; }));
+  cartaoContrato();
+}
+
+// Liga a assinatura pelo site e guarda os dados do escritório que entram no contrato
+async function cartaoContrato(recebido) {
+  const el = $('#contratoAuto'); if (!el) return;
+  let c = recebido;
+  if (!c) { try { c = await apiContrat('/contrato-config'); } catch (err) { el.innerHTML = `<h2>Contrato automático</h2><p class="suave">${esc(err.message)}</p>`; return; } }
+  const trava = c.gestor ? '' : 'disabled';
+  const cp = (id, rot, ph, tipo = 'text') => `<label class="campo"><span>${rot}</span><input id="ct_${id}" type="${tipo}" value="${esc(c[id])}" placeholder="${ph}" ${tipo === 'number' ? 'min="1" max="28"' : ''} ${trava}></label>`;
+  el.innerHTML = `<h2>Contrato automático ${c.ligado ? '<span class="st-contrat ok">Ligado</span>' : '<span class="st-contrat espera">Desligado</span>'}</h2>
+    <p class="suave">${c.ligado ? 'O cliente lê o contrato completo no site e assina com um código.' : 'Enquanto estiver desligado, o cliente só aceita as condições no site e a equipe manda o contrato depois.'}</p>
+    ${c.pendencias.length ? `<p class="pend">Falta para ligar: ${c.pendencias.map(esc).join('; ')}.</p>` : ''}
+    <p>Ler os modelos: ${[['mei', 'MEI'], ['troca', 'Simples'], ['abertura', 'Simples com abertura grátis'], ['presumido', 'Lucro Presumido']].map(([id, t]) => `<button type="button" class="btn pequeno" data-modelo="${id}">${icone('pdf')} ${t}</button>`).join(' ')}</p>
+    <form id="formContrato"><div class="grade-2"><div>${cp('crc', 'CRC do escritório', 'Ex.: 2SP000000/O-0')}${cp('responsavel', 'Responsável técnico', 'Nome completo')}</div><div>${cp('crcResponsavel', 'CRC do responsável', 'Ex.: 1SP000000/O-0')}${cp('diaVencimento', 'Dia do vencimento', '10', 'number')}</div></div>
+      <p><label><input type="checkbox" style="width:auto;margin-right:8px" id="ct_revisado" ${c.revisado ? 'checked' : ''} ${trava}> Um advogado revisou os modelos</label></p>
+      <p><label><input type="checkbox" style="width:auto;margin-right:8px" id="ct_ativo" ${c.ativo ? 'checked' : ''} ${trava}> Ligar a assinatura pelo site</label></p>
+      ${c.gestor ? '<button class="btn primario">Salvar</button>' : '<p class="suave">Só o responsável pelo escritório pode mudar estes dados.</p>'}</form>`;
+  $$('[data-modelo]', el).forEach((b) => b.addEventListener('click', () => abrePdfContrat('/contrato-modelo/' + b.dataset.modelo)));
+  $('#formContrato').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const v = (id) => $('#ct_' + id).value.trim();
+    const quer = $('#ct_ativo').checked;
+    try {
+      const r = await apiContrat('/contrato-config', { method: 'PUT', body: { crc: v('crc'), responsavel: v('responsavel'), crcResponsavel: v('crcResponsavel'), diaVencimento: v('diaVencimento'), revisado: $('#ct_revisado').checked, ativo: quer } });
+      cartaoContrato(r);
+      aviso(quer && !r.ligado ? 'Dados salvos, mas ainda não dá para ligar: veja o que falta.' : 'Dados do contrato salvos.', quer && !r.ligado ? 'erro' : undefined);
+    } catch (err) { aviso(esc(err.message), 'erro'); }
+  });
+}
+async function abrePdfContrat(caminho) {
+  const janela = window.open('', '_blank');
+  try {
+    const r = await fetch('/api/admin/contratacoes' + caminho, { headers: { 'x-admin-senha': senha }, credentials: 'same-origin' });
+    if (!r.ok) throw new Error('Não foi possível abrir o arquivo.');
+    const url = URL.createObjectURL(await r.blob());
+    if (janela) janela.location = url; else location.href = url;
+  } catch (err) { if (janela) janela.close(); aviso(esc(err.message), 'erro'); }
 }
 
 function detalheContratacao(p, planos) {
@@ -1968,7 +2007,7 @@ function detalheContratacao(p, planos) {
       <a class="btn ouro" target="_blank" rel="noopener" href="https://wa.me/55${esc(p.contato.telefone)}?text=${encodeURIComponent('Olá, ' + p.contato.nome.split(' ')[0] + '! ' + (p.status === 'cadastro' ? 'Obrigado por fechar o plano com a Kontaby (protocolo ' + p.protocolo + '). Falta só o cadastro da empresa: pode completar na página de contratação ou mandar os dados e documentos aqui mesmo.' : 'Recebemos seu cadastro (protocolo ' + p.protocolo + ').'))}">WhatsApp do cliente</a></div></div>
     <div class="grade-2">
       <div>
-        <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Ramo', RAMO_TXT[p.ramo]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip]])}</div>
+        <div class="card"><h2>Plano e contrato</h2>${dl([['Plano', planos[p.plano] || p.plano], ['Situação', SIT_CONTRAT[p.situacao]], ['Ramo', RAMO_TXT[p.ramo]], ['Mensalidade', p.aceite && brl(p.aceite.mensalidade)], ['Abertura grátis', p.aceite && p.aceite.aberturaGratis ? 'Sim, valor de ' + brl(p.aceite.valorAbertura) + ' com carência de ' + p.aceite.carenciaMeses + ' meses' : 'Não'], ['Aceite', p.aceite && new Date(p.aceite.em).toLocaleString('pt-BR') + ' · IP ' + p.aceite.ip], ...(p.assinatura ? [['Assinado por', p.assinatura.nome + ' · CPF ' + fmtCpfC(p.assinatura.cpf)], ['Código enviado por', (p.assinatura.canal === 'email' ? 'e-mail' : 'WhatsApp') + ' para ' + p.assinatura.destino], ['Empresa no contrato', p.assinante.razaoSocial]] : p.status === 'rascunho' ? [] : [['Contrato', 'Não assinado pelo site: enviar para assinatura']])])}${p.assinatura ? `<button type="button" class="btn pequeno" id="verContrato">${icone('pdf')} Contrato assinado</button>` : ''}</div>
         <div class="card"><h2>Contato</h2>${dl([['Nome', p.contato.nome], ['WhatsApp', fmtFoneC(p.contato.telefone)], ['E-mail', p.contato.email]])}</div>
         <div class="card"><h2>Empresa</h2>${dl([['CNPJ', e.cnpj], ['Razão social', e.razaoSocial], ['Opções de nome', e.nomes.join(' / ')], ['Nome fantasia', e.fantasia], ['Atividade', e.atividade], ['Tipo', TIPO_CONTRAT[e.tipoAtividade]], ['Onde funciona', LOCAL_CONTRAT[e.local]], ['Endereço', [end.logradouro, end.numero, end.complemento, end.bairro, end.municipio && end.municipio + '/' + end.uf, end.cep].filter(Boolean).join(', ')], ['Capital social', e.capital ? brl(e.capital) : ''], ['Faturamento/mês', e.faturamento ? brl(e.faturamento) : ''], ['Funcionários', e.funcionarios], ['Contador atual', e.contadorAtual], ['Observações', e.observacoes]])}</div>
         <div class="card"><h2>${p.socios.length > 1 ? 'Sócios' : 'Sócio / titular'}</h2>${p.socios.map((s) => dl([['Nome', s.nome], ['CPF', fmtCpfC(s.cpf)], ['E-mail', s.email], ['Celular', fmtFoneC(s.telefone)], ['Estado civil', [s.estadoCivil, s.regimeBens].filter(Boolean).join(' · ')], ['Profissão', s.profissao], ['Participação', p.socios.length > 1 ? s.participacao + '%' + (s.administrador ? ' · administrador' : '') : '']])).join('<hr class="hr-contrat">')}</div>
@@ -1982,13 +2021,6 @@ function detalheContratacao(p, planos) {
     </div>`;
   $('#stContrat').addEventListener('change', async (ev) => { try { await apiContrat('/' + p.id, { body: { status: ev.target.value } }); aviso('Status atualizado.'); telaContratacoes(p.id); contaPedidos(); } catch (err) { aviso(esc(err.message), 'erro'); } });
   $('#notaContrat').addEventListener('submit', async (ev) => { ev.preventDefault(); const t = $('#txtNota').value.trim(); if (!t) return; try { await apiContrat('/' + p.id, { body: { nota: t } }); telaContratacoes(p.id); } catch (err) { aviso(esc(err.message), 'erro'); } });
-  $$('[data-arq]').forEach((b) => b.addEventListener('click', async () => {
-    const janela = window.open('', '_blank');
-    try {
-      const r = await fetch('/api/admin/contratacoes/' + p.id + '/arquivos/' + b.dataset.arq, { headers: { 'x-admin-senha': senha }, credentials: 'same-origin' });
-      if (!r.ok) throw new Error('Não foi possível abrir o arquivo.');
-      const url = URL.createObjectURL(await r.blob());
-      if (janela) janela.location = url; else location.href = url;
-    } catch (err) { if (janela) janela.close(); aviso(esc(err.message), 'erro'); }
-  }));
+  $$('[data-arq]').forEach((b) => b.addEventListener('click', () => abrePdfContrat('/' + p.id + '/arquivos/' + b.dataset.arq)));
+  const vc = $('#verContrato'); if (vc) vc.addEventListener('click', () => abrePdfContrat('/' + p.id + '/contrato'));
 }

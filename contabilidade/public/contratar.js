@@ -1,5 +1,6 @@
 // Contratação do plano mensal em duas partes:
-// 1) fechar o plano: plano → contato → condições e aceite (cria o pedido e fecha o contrato);
+// 1) fechar o plano: plano → seus dados → contrato completo, assinado na tela com um código de uso único
+//    (se a assinatura estiver desligada no painel do escritório, vale o aceite simples das condições);
 // 2) cadastro, só depois de fechado: empresa → sócios → documentos → enviar.
 // O progresso fica no localStorage, então o cliente pode fechar agora e completar depois.
 const $ = (s, el = document) => el.querySelector(s);
@@ -26,6 +27,11 @@ let S = carrega() || {
   empresa: { cnpj: '', razaoSocial: '', nomes: ['', '', ''], fantasia: '', atividade: '', tipoAtividade: '', local: '', endereco: { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', municipio: '', uf: '' }, capital: '', faturamento: '', funcionarios: '', contadorAtual: '', observacoes: '' },
   socios: [novoSocio()], docsDepois: [], pedido: null, aceiteTermos: false, aceitePrivacidade: false, fechado: null, concluido: null,
 };
+S.assinante = S.assinante || { cpf: '', cnpj: '', endereco: { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', municipio: '', uf: '' } };
+let assinatura = { ativa: false, canais: [] }; // ligada no painel do escritório
+let doc = null; // contrato gerado pelo servidor: { contrato, hash, canais }
+let marcadas = new Set();
+let codigo = null; // { canal, destino, reenviaEm }
 const planoDaUrl = new URLSearchParams(location.search).get('plano');
 const ramoDaUrl = new URLSearchParams(location.search).get('ramo');
 if (['transporte', 'comercio', 'servico'].includes(ramoDaUrl) && !S.fechado) S.ramo = ramoDaUrl;
@@ -96,20 +102,31 @@ function etapaPlano() {
 
 function etapaContato() {
   return `<h2>Seus dados para contato</h2>
-  <p class="sub">É para quem enviamos o contrato e com quem a equipe fala no WhatsApp.</p>
+  <p class="sub">${assinatura.ativa ? 'Com eles o contrato sai pronto para você ler e assinar aqui mesmo.' : 'É para quem enviamos o contrato e com quem a equipe fala no WhatsApp.'}</p>
   <div class="grade">
-    ${campo('contato.nome', 'Seu nome completo', { cls: 'c12', extra: 'autocomplete="name"' })}
+    ${campo('contato.nome', 'Seu nome completo', { cls: assinatura.ativa ? 'c8' : 'c12', extra: 'autocomplete="name"' })}
+    ${assinatura.ativa ? campo('assinante.cpf', 'CPF', { cls: 'c4', mascara: 'cpf', modo: 'numeric', ph: '000.000.000-00' }) : ''}
     ${campo('contato.telefone', 'WhatsApp', { mascara: 'fone', modo: 'tel', ph: '(15) 99999-9999', extra: 'autocomplete="tel"' })}
     ${campo('contato.email', 'E-mail', { tipo: 'email', extra: 'autocomplete="email"' })}
   </div>
+  ${assinatura.ativa ? dadosAssinante() : ''}
   <div class="nota" style="margin-top:18px">${ic('check')}<span>Os dados da empresa, dos sócios e os documentos você envia <b>depois de fechar o plano</b>. Pode ser na hora ou mais tarde.</span></div>
   ${navega(true, true)}`;
+}
+
+function dadosAssinante() {
+  if (S.situacao !== 'abrir') return `<div class="bloco"><h3>Sua empresa</h3><div class="grade">${campo('assinante.cnpj', 'CNPJ', { mascara: 'cnpj', modo: 'numeric', ph: '00.000.000/0000-00', dica: 'A razão social e o endereço vêm direto da Receita.' })}</div></div>`;
+  const e = 'assinante.endereco';
+  return `<div class="bloco"><h3>Seu endereço</h3><p class="sub" style="margin-top:-6px">O CNPJ ainda não existe, então o contrato sai no seu nome, como futuro sócio.</p><div class="grade">
+    ${campo(`${e}.cep`, 'CEP', { cls: 'c4', mascara: 'cep', modo: 'numeric', ph: '00000-000', dica: '<i id="cepInfo" style="font-style:normal"></i>' })}${campo(`${e}.logradouro`, 'Rua', { cls: 'c8' })}
+    ${campo(`${e}.numero`, 'Número', { cls: 'c3' })}${campo(`${e}.complemento`, 'Complemento', { cls: 'c3', opcional: true })}${campo(`${e}.bairro`, 'Bairro', { cls: 'c6' })}
+    ${campo(`${e}.municipio`, 'Cidade', { cls: 'c8' })}${campo(`${e}.uf`, 'UF', { cls: 'c4', extra: 'maxlength="2"' })}</div></div>`;
 }
 
 function etapaEmpresa() {
   const e = 'empresa';
   const abrir = S.situacao === 'abrir';
-  return `${S.fechado ? `<div class="fechado"><span class="ic">${ic('check')}</span><span><b>Plano fechado! Protocolo ${esc(S.fechado.protocolo)}.</b> Agora complete o cadastro da empresa: são 3 partes rápidas. Se precisar parar, o que você preencher fica salvo neste aparelho.</span></div>` : ''}
+  return `${S.fechado ? `<div class="fechado"><span class="ic">${ic('check')}</span><span><b>${S.fechado.pdf ? 'Contrato assinado!' : 'Plano fechado!'} Protocolo ${esc(S.fechado.protocolo)}.</b> Agora complete o cadastro da empresa: são 3 partes rápidas. Se precisar parar, o que você preencher fica salvo neste aparelho.${S.fechado.pdf ? ` <a href="${esc(S.fechado.pdf)}" target="_blank" rel="noopener">Abrir o contrato assinado (PDF)</a>` : ''}</span></div>` : ''}
   <h2>${abrir ? 'Sobre a empresa que você quer abrir' : 'Sobre a sua empresa'}</h2>
   <p class="sub">${abrir ? 'Com isso já conseguimos ver a viabilidade do nome e do endereço na prefeitura.' : 'Digite o CNPJ que a gente puxa os dados da Receita.'}</p>
   <div class="bloco"><h3>Empresa</h3><div class="grade">
@@ -118,7 +135,7 @@ function etapaEmpresa() {
       ${campo(`${e}.nomes.1`, '2ª opção', {})}${campo(`${e}.nomes.2`, '3ª opção', {})}
       ${campo(`${e}.fantasia`, 'Nome fantasia', { cls: 'c12', opcional: true, dica: 'O nome que aparece para o cliente, na fachada ou no Instagram.' })}`
     : `
-      <label class="campo c6" data-campo="${e}.cnpj"><span>CNPJ</span><span class="com-botao"><input data-k="${e}.cnpj" data-m="cnpj" inputmode="numeric" value="${esc(fmtCnpj(S.empresa.cnpj))}" placeholder="00.000.000/0000-00"><button type="button" class="btn azul pequeno" id="buscaCnpj">${ic('busca')}Buscar</button></span></label>
+      <label class="campo c6" data-campo="${e}.cnpj"><span>CNPJ</span><span class="com-botao"><input data-k="${e}.cnpj" ${S.fechado && S.fechado.pdf ? 'readonly' : ''} data-m="cnpj" inputmode="numeric" value="${esc(fmtCnpj(S.empresa.cnpj))}" placeholder="00.000.000/0000-00"><button type="button" class="btn azul pequeno" id="buscaCnpj">${ic('busca')}Buscar</button></span></label>
       ${campo(`${e}.razaoSocial`, 'Razão social', {})}
       ${S.situacao === 'trocar' ? campo(`${e}.contadorAtual`, 'Contador atual', { cls: 'c12', opcional: true, dica: 'Nome do escritório e um contato. Nós pedimos os documentos para ele.' }) : ''}`}
   </div></div>
@@ -162,26 +179,51 @@ function etapaSocios() {
   ${navega(true, true)}`;
 }
 
-function etapaDocumentos() {
+function listaDocumentos(fim) {
   const docs = (S.pedido && S.pedido.documentos) || [];
   const arqs = (S.pedido && S.pedido.arquivos) || [];
-  return `<h2>Envie os documentos</h2><p class="sub">Pode ser foto do celular ou PDF. Se não tiver algum agora, marque "envio depois".</p>
-  <div class="nota" style="margin-bottom:16px">${ic('check')}<span>Dicas: foto de frente, com boa luz, sem cortar as bordas. RG precisa da frente e do verso (pode mandar 2 fotos). Comprovante de residência dos últimos 3 meses.</span></div>
-  <div class="docs">${docs.map((d) => { const meus = arqs.filter((a) => a.doc === d.id); const depois = S.docsDepois.includes(d.id); const ok = meus.length || depois; return `
+  return `<div class="docs">${docs.map((d) => { const meus = arqs.filter((a) => a.doc === d.id); const depois = S.docsDepois.includes(d.id); const ok = meus.length || (depois && !fim); return `
     <div class="doc ${ok ? 'ok' : ''}" data-doc="${d.id}">
       <span class="ic">${ic(meus.length ? 'check' : 'doc')}</span>
       <h4>${esc(d.nome)}<span class="tag ${d.obrigatorio ? '' : 'opc'}">${d.obrigatorio ? 'obrigatório' : 'opcional'}</span></h4>
       <div class="acoes"><label class="btn ${meus.length ? 'leve' : 'azul'} pequeno">${ic('envio')}${meus.length ? 'Mais um' : 'Enviar'}<input type="file" accept="application/pdf,image/*" multiple hidden data-envia="${d.id}"></label></div>
-      <div>${meus.length ? `<div class="arquivos">${meus.map((a) => `<span class="arq">${esc(a.nome)} · ${tamanho(a.tamanho)}<button type="button" title="Remover" data-apaga="${a.id}">${ic('lixo')}</button></span>`).join('')}</div>`
-        : d.obrigatorio ? `<label class="depois"><input type="checkbox" data-depois="${d.id}" ${depois ? 'checked' : ''}> Envio depois pelo WhatsApp</label>` : '<span class="depois">Se tiver, ajuda a gente a começar mais rápido.</span>'}
+      <div>${meus.length ? `<div class="arquivos">${meus.map((a) => `<span class="arq">${esc(a.nome)} · ${tamanho(a.tamanho)}${fim ? '' : `<button type="button" title="Remover" data-apaga="${a.id}">${ic('lixo')}</button>`}</span>`).join('')}</div>`
+        : fim ? `<span class="depois">${d.obrigatorio ? 'Ainda falta este.' : 'Se tiver, pode mandar.'}</span>` : d.obrigatorio ? `<label class="depois"><input type="checkbox" data-depois="${d.id}" ${depois ? 'checked' : ''}> Envio depois, por aqui ou pelo WhatsApp</label>` : '<span class="depois">Se tiver, ajuda a gente a começar mais rápido.</span>'}
         <div class="barra" hidden><i style="width:0"></i></div></div>
-    </div>`; }).join('')}</div>
-  <p class="sub" style="margin-top:16px">Ao enviar, a equipe confere tudo em até 1 dia útil e te manda o contrato para assinar pelo celular.</p>
+    </div>`; }).join('')}</div>`;
+}
+
+function etapaDocumentos() {
+  return `<h2>Envie os documentos</h2><p class="sub">Pode ser foto do celular ou PDF. Se não tiver algum agora, marque "envio depois".</p>
+  <div class="nota" style="margin-bottom:16px">${ic('check')}<span>Dicas: foto de frente, com boa luz, sem cortar as bordas. RG precisa da frente e do verso (pode mandar 2 fotos). Comprovante de residência dos últimos 3 meses.</span></div>
+  ${listaDocumentos(false)}
+  <p class="sub" style="margin-top:16px">Ao enviar, a equipe confere tudo em até 1 dia útil${S.fechado && S.fechado.pdf ? ' e te chama no WhatsApp' : ' e te manda o contrato para assinar pelo celular'}.</p>
   <div class="navega"><button type="button" class="btn leve" data-volta>${ic('volta')}Voltar</button><button type="button" class="btn" id="enviar">${ic('check')}Enviar cadastro</button></div>`;
 }
 
 function linhas(pares) { return `<dl>${pares.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`; }
+function etapaAssinatura() {
+  if (!doc) return '<p class="sub"><span class="carregando"></span> Preparando o seu contrato…</p>';
+  const c = doc.contrato;
+  const item = (i) => (Array.isArray(i) ? `<ul>${i.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(i)}</p>`);
+  const troca = { whatsapp: 'WhatsApp', email: 'e-mail' };
+  const outro = codigo && doc.canais.find((x) => x !== codigo.canal);
+  return `<h2>Seu contrato</h2><p class="sub">Está pronto, com os seus dados. Leia tudo, confirme e assine com um código.</p>
+  <div class="papel" tabindex="0" role="document" aria-label="Contrato completo">
+    <h3>${esc(c.titulo)}</h3>
+    <dl>${c.quadro.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${c.clausulas.map((x) => `<h4>${esc(x.titulo)}</h4>${x.itens.map(item).join('')}`).join('')}
+  </div>
+  <p class="rolar">Role para ler o contrato inteiro. Algum dado errado? <button type="button" data-ir="1">Corrigir meus dados</button></p>
+  <div class="aceites">${c.declaracoes.map((d) => `<label class="marcar ${d.id === 'fidelidade' ? 'destaque' : ''}"><input type="checkbox" data-decl="${d.id}" ${marcadas.has(d.id) ? 'checked' : ''}><span>${esc(d.texto)}${d.id === 'privacidade' ? ' <a href="/privacidade" target="_blank" rel="noopener">Abrir a política</a>' : ''}</span></label>`).join('')}</div>
+  ${codigo ? `<div class="codigo"><h3>Digite o código</h3><p>Enviamos 6 números por ${troca[codigo.canal]} para <b>${esc(codigo.destino)}</b>. Vale por 10 minutos.</p>
+    <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" placeholder="000000">
+    <p class="reenviar"><button type="button" data-codigo="${codigo.canal}">Enviar outro código</button>${outro ? ` · <button type="button" data-codigo="${outro}">Receber por ${troca[outro]}</button>` : ''}</p></div>` : ''}
+  <div class="navega"><button type="button" class="btn leve" data-volta>${ic('volta')}Voltar</button>${codigo ? `<button type="button" class="btn" id="assinar">${ic('check')}Assinar contrato</button>` : `<button type="button" class="btn" data-codigo="${doc.canais[0]}">${ic('cadeado')}Receber código por ${troca[doc.canais[0]]}</button>`}</div>`;
+}
+
 function etapaContrato() {
+  if (assinatura.ativa) return etapaAssinatura();
   const p = PLANOS.find((x) => x.id === S.plano);
   const parcela = Math.round(valorAbertura() / meses() * 100) / 100;
   return `<h2>Fechar o plano</h2><p class="sub">Confira as condições. Depois de fechar, você completa o cadastro da empresa.</p>
@@ -209,9 +251,11 @@ function etapaFim() {
   const zap = `https://wa.me/${config.escritorio.whatsapp || ''}?text=${encodeURIComponent(`Olá! Fechei o plano e enviei o cadastro (protocolo ${c.protocolo}).`)}`;
   return `<div class="fim"><div class="selo-ok">${ic('check')}</div><h2>Cadastro enviado!</h2><p class="sub" style="margin:8px 0 0">Obrigado, ${esc((S.contato.nome || '').split(' ')[0])}. Guarde o seu protocolo:</p>
   <span class="protocolo">${esc(c.protocolo)}</span>
-  <ol><li><span><b>Conferimos seus dados e documentos</b> em até 1 dia útil.</span></li><li><span><b>Enviamos o contrato</b> para você assinar pelo celular.</span></li><li><span><b>Começamos o trabalho</b>${S.situacao === 'abrir' ? ' com a abertura da sua empresa' : ''} e te avisamos de cada passo no WhatsApp.</span></li></ol>
+  <ol><li><span><b>Conferimos seus dados e documentos</b> em até 1 dia útil.</span></li>${S.fechado && S.fechado.pdf ? '<li><span><b>Pedimos os acessos</b> que faltarem, como a procuração eletrônica.</span></li>' : '<li><span><b>Enviamos o contrato</b> para você assinar pelo celular.</span></li>'}<li><span><b>Começamos o trabalho</b>${S.situacao === 'abrir' ? ' com a abertura da sua empresa' : ''} e te avisamos de cada passo no WhatsApp.</span></li></ol>
+  ${S.fechado && S.fechado.pdf ? `<p><a href="${esc(S.fechado.pdf)}" target="_blank" rel="noopener">Abrir o contrato assinado (PDF)</a></p>` : ''}
   <a class="btn azul" href="${zap}" target="_blank" rel="noopener">${ic('zap')}Falar com a gente no WhatsApp</a>
-  <p style="margin-top:18px"><a href="/">Voltar ao site</a> · <a href="#" id="novoPedido">Fazer outro pedido</a></p></div>`;
+  <p style="margin-top:18px"><a href="/">Voltar ao site</a> · <a href="#" id="novoPedido">Fazer outro pedido</a></p></div>
+  ${S.pedido && S.pedido.token ? `<div class="bloco"><h3>Seus documentos</h3><p class="sub">Faltou algum? Envie por aqui quando quiser, neste mesmo aparelho. Pode ser foto ou PDF.</p>${listaDocumentos(true)}</div>` : ''}`;
 }
 
 const navega = (volta, pode) => `<div class="navega">${volta ? `<button type="button" class="btn leve" data-volta>${ic('volta')}Voltar</button>` : ''}<button type="button" class="btn azul" data-avanca ${pode ? '' : 'disabled'}>Continuar${ic('seta')}</button></div>`;
@@ -224,6 +268,18 @@ function erros() {
     exige('contato.nome', S.contato.nome.trim().split(/\s+/).length >= 2, 'Informe nome e sobrenome.');
     exige('contato.telefone', so(S.contato.telefone).length >= 10, 'WhatsApp com DDD.');
     exige('contato.email', emailValido(S.contato.email), 'E-mail inválido.');
+    if (assinatura.ativa) {
+      exige('assinante.cpf', cpfValido(S.assinante.cpf), 'CPF inválido.');
+      if (S.situacao !== 'abrir') exige('assinante.cnpj', cnpjValido(S.assinante.cnpj), 'CNPJ inválido.');
+      else {
+        const e = S.assinante.endereco;
+        exige('assinante.endereco.cep', so(e.cep).length === 8, 'CEP com 8 números.');
+        exige('assinante.endereco.logradouro', e.logradouro.trim(), 'Informe a rua.');
+        exige('assinante.endereco.numero', e.numero.trim(), 'Informe o número.');
+        exige('assinante.endereco.municipio', e.municipio.trim(), 'Informe a cidade.');
+        exige('assinante.endereco.uf', /^[a-z]{2}$/i.test(e.uf.trim()), 'UF.');
+      }
+    }
   }
   if (S.etapa === 3) {
     if (S.situacao === 'abrir') exige('empresa.nomes.0', S.empresa.nomes[0].trim().length >= 3, 'Informe ao menos uma opção de nome.');
@@ -272,7 +328,7 @@ async function chama(caminho, { method = 'GET', body, token } = {}) {
   if (!r.ok) throw new Error(j.erro || 'Não foi possível agora. Tente de novo.');
   return j;
 }
-const dadosEnvio = () => ({ plano: S.plano, situacao: S.situacao, ramo: S.ramo || '', contato: S.contato, empresa: { ...S.empresa, capital: valorNum(S.empresa.capital), faturamento: valorNum(S.empresa.faturamento) }, socios: S.socios, docsDepois: S.docsDepois });
+const dadosEnvio = () => ({ plano: S.plano, situacao: S.situacao, ramo: S.ramo || '', contato: S.contato, assinante: S.assinante, empresa: { ...S.empresa, capital: valorNum(S.empresa.capital), faturamento: valorNum(S.empresa.faturamento) }, socios: S.socios, docsDepois: S.docsDepois });
 async function sincroniza() {
   if (S.pedido && S.pedido.token) {
     try { const r = await chama(`/${S.pedido.id}`, { method: 'PUT', body: dadosEnvio(), token: S.pedido.token }); S.pedido = { ...S.pedido, ...r }; return; } catch (err) { if (S.fechado || !/não encontrado/i.test(err.message)) throw err; }
@@ -325,6 +381,10 @@ async function vai(n) {
   if (!S.fechado && n > 2) return;
   if (n > S.etapa) {
     const er = erros(); if (Object.keys(er).length) return mostraErros(er);
+    if (!S.fechado && n === 2 && assinatura.ativa) {
+      const btn = $('[data-avanca]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="carregando"></span> Gerando o contrato…'; }
+      try { await geraContrato(); } catch (err) { aviso(err.message, true); desenha(); return; }
+    }
     if (S.fechado) {
       const btn = $('[data-avanca]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="carregando"></span> Salvando…'; }
       try { await sincroniza(); } catch (err) { aviso(err.message, true); desenha(); return; }
@@ -347,7 +407,7 @@ function liga() {
       const c = inp.closest('.campo.erro'); if (c) { c.classList.remove('erro'); const m = $('.msg-erro', c); if (m) m.remove(); }
       if (/estadoCivil$/.test(inp.dataset.k)) desenha();
       if (/participacao$/.test(inp.dataset.k)) atualizaSoma();
-      if (inp.dataset.k === 'empresa.endereco.cep' && so(v).length === 8) buscaCep(so(v));
+      if (/\.endereco\.cep$/.test(inp.dataset.k) && so(v).length === 8) buscaCep(so(v), inp.dataset.k.replace(/\.cep$/, ''));
     });
   });
   $$('[data-avanca]').forEach((b) => b.addEventListener('click', () => vai(S.etapa + 1)));
@@ -367,6 +427,10 @@ function liga() {
     try { const r = await chama(`/${S.pedido.id}/arquivos/${b.dataset.apaga}`, { method: 'DELETE', token: S.pedido.token }); S.pedido = { ...S.pedido, ...r }; salva(); desenha(); } catch (err) { aviso(err.message, true); }
   }));
   const env = $('#enviar'); if (env) env.addEventListener('click', enviaCadastro);
+  $$('[data-decl]').forEach((cb) => cb.addEventListener('change', () => { if (cb.checked) marcadas.add(cb.dataset.decl); else marcadas.delete(cb.dataset.decl); }));
+  $$('[data-codigo]').forEach((b) => b.addEventListener('click', () => pedeCodigo(b)));
+  const ass = $('#assinar'); if (ass) ass.addEventListener('click', assina);
+  const cod = $('#codigo'); if (cod) { cod.addEventListener('input', () => { cod.value = so(cod.value).slice(0, 6); }); cod.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') assina(); }); }
   const fe = $('#fechar'); if (fe) fe.addEventListener('click', fechaPlano);
   const novo = $('#novoPedido'); if (novo) novo.addEventListener('click', (ev) => { ev.preventDefault(); localStorage.removeItem(CHAVE); location.href = '/contratar'; });
 }
@@ -376,16 +440,16 @@ function atualizaSoma() {
   el.className = `soma ${ok ? 'boa' : 'ruim'}`; el.textContent = `Soma das participações: ${soma.toLocaleString('pt-BR')}%${ok ? ' ✓' : ' (precisa dar 100%)'}`;
 }
 
-async function buscaCep(cep) {
+async function buscaCep(cep, base) {
   const info = $('#cepInfo'); if (info) info.textContent = 'Buscando endereço…';
   try {
     const r = await chama(`/cep/${cep}`);
-    const end = S.empresa.endereco;
+    const end = pega(base);
     Object.assign(end, { logradouro: r.logradouro || end.logradouro, bairro: r.bairro || end.bairro, municipio: r.municipio || end.municipio, uf: r.uf || end.uf, numero: end.numero || r.numero || '' });
     salva();
-    ['logradouro', 'bairro', 'municipio', 'uf', 'numero'].forEach((k) => { const i = $(`[data-k="empresa.endereco.${k}"]`); if (i) i.value = end[k]; });
+    ['logradouro', 'bairro', 'municipio', 'uf', 'numero'].forEach((k) => { const i = $(`[data-k="${base}.${k}"]`); if (i) i.value = end[k]; });
     if (info) info.textContent = '';
-    const n = $('[data-k="empresa.endereco.numero"]'); if (n && !n.value) n.focus();
+    const n = $(`[data-k="${base}.numero"]`); if (n && !n.value) n.focus();
   } catch { if (info) info.textContent = 'CEP não encontrado. Preencha o endereço abaixo.'; }
 }
 async function buscaCnpj() {
@@ -403,6 +467,39 @@ async function buscaCnpj() {
     if (Array.isArray(em.socios) && em.socios.length && !S.socios.some((s) => s.nome)) S.socios = em.socios.slice(0, 10).map((s) => ({ ...novoSocio(), nome: s.nome || '' }));
     salva(); desenha(); aviso('Dados da Receita preenchidos. Confira.');
   } catch (err) { aviso(err.message || 'Não achamos este CNPJ.', true); b.disabled = false; b.innerHTML = `${ic('busca')}Buscar`; }
+}
+
+async function geraContrato() {
+  await sincroniza();
+  doc = await chama(`/${S.pedido.id}/contrato`, { method: 'POST', token: S.pedido.token });
+  marcadas = new Set(); codigo = null;
+}
+async function pedeCodigo(b) {
+  if (doc.contrato.declaracoes.some((d) => !marcadas.has(d.id))) return aviso('Marque todas as declarações para assinar.', true);
+  const antes = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="carregando"></span> Enviando…';
+  try {
+    codigo = await chama(`/${S.pedido.id}/codigo`, { method: 'POST', token: S.pedido.token, body: { canal: b.dataset.codigo, hash: doc.hash, declaracoes: [...marcadas] } });
+    guardaTexto(); $('#codigo').focus();
+  } catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = antes; }
+}
+// Redesenha sem perder o ponto da leitura do contrato
+function guardaTexto() { const y = $('.papel') ? $('.papel').scrollTop : 0; desenha(); if ($('.papel')) $('.papel').scrollTop = y; }
+async function assina() {
+  const b = $('#assinar'), v = so($('#codigo').value);
+  if (v.length !== 6) return aviso('Digite os 6 números do código.', true);
+  if (b.disabled) return;
+  b.disabled = true; b.innerHTML = '<span class="carregando"></span> Assinando…';
+  try {
+    const r = await chama(`/${S.pedido.id}/assinar`, { method: 'POST', token: S.pedido.token, body: { codigo: v, hash: doc.hash } });
+    S.pedido = { ...S.pedido, ...r };
+    S.fechado = { protocolo: r.protocolo, em: r.assinado.em, pdf: r.assinado.pdf };
+    // O que já foi informado para assinar não é pedido de novo no cadastro
+    if (S.situacao !== 'abrir') S.empresa.cnpj = S.assinante.cnpj;
+    if (!S.socios[0].nome && !S.socios[0].cpf) Object.assign(S.socios[0], { nome: S.contato.nome, cpf: S.assinante.cpf, email: S.contato.email, telefone: S.contato.telefone });
+    S.etapa = CADASTRO; codigo = null; $('#aviso').hidden = true;
+    salva(); desenha(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (S.situacao !== 'abrir') buscaCnpj();
+  } catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = `${ic('check')}Assinar contrato`; }
 }
 
 async function fechaPlano() {
@@ -426,9 +523,18 @@ async function enviaCadastro() {
     await sincroniza();
     const r = await chama(`/${S.pedido.id}/cadastro`, { method: 'POST', token: S.pedido.token, body: dadosEnvio() });
     S.concluido = { protocolo: r.protocolo, em: new Date().toISOString() };
-    S.pedido = { id: r.id, protocolo: r.protocolo };
+    S.pedido = { ...S.pedido, ...r }; // a chave fica neste aparelho para mandar documentos depois
     salva(); desenha(); window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) { aviso(err.message, true); b.disabled = false; b.innerHTML = `${ic('check')}Enviar cadastro`; }
 }
 
-fetch('/api/config').then((r) => r.json()).then((c) => { config = c; desenha(); }).catch(() => desenha());
+Promise.all([fetch('/api/config').then((r) => r.json()), chama('/assinatura').catch(() => assinatura)]).then(async ([c, a]) => {
+  config = c; assinatura = a;
+  if (a.ativa) { ETAPAS[1][0] = 'Seus dados'; ETAPAS[1][1] = 'de quem assina'; ETAPAS[2][1] = 'leitura e assinatura'; }
+  desenha();
+  // Reabriu a página na hora de assinar: gera o contrato de novo com os dados salvos
+  if (a.ativa && !S.fechado && S.etapa === 2) {
+    try { await geraContrato(); } catch (err) { S.etapa = 1; salva(); aviso(err.message, true); }
+    desenha();
+  }
+}).catch(() => desenha());

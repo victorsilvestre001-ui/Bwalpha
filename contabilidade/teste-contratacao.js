@@ -70,6 +70,18 @@ const app = require('./server');
     assert(p.cadastroEm);
     assert.strictEqual(p.historico.length, 2);
 
+    // Depois de enviado ainda dá para mandar o documento que faltou, mas não apagar
+    const sobe = (doc) => fetch(`${base}/api/contratacao/${id}/arquivos?doc=${doc}&nome=luz.pdf`, { method: 'POST', headers: { 'Content-Type': 'application/pdf', 'x-token': token }, body: Buffer.from('%PDF-1.4 teste') });
+    const tarde = await sobe('socio0-residencia');
+    assert.strictEqual(tarde.status, 200);
+    const arqTarde = (await tarde.json()).arquivos.find((a) => a.doc === 'socio0-residencia');
+    p = pedidoNoDisco(id);
+    assert.deepStrictEqual(p.docsDepois, ['imovel-iptu'], 'sai da lista de pendentes');
+    assert.match(p.historico.at(-1).texto, /Documento enviado pelo cliente depois do cadastro/);
+    assert.strictEqual((await req('DELETE', `/api/contratacao/${id}/arquivos/${arqTarde.id}`, null, tk)).status, 409);
+    await req('PATCH', `/api/admin/contratacoes/${id}`, { status: 'concluido' }, admin);
+    assert.strictEqual((await sobe('outros')).status, 409, 'encerrado não recebe mais');
+
     // Depois de enviado, não edita mais
     assert.strictEqual((await req('PUT', `/api/contratacao/${id}`, { empresa }, tk)).status, 409);
 

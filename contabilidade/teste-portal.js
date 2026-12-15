@@ -1145,7 +1145,9 @@ const notas = require('./portal/notas');
         const linhaR = r.json.empresas.find((x) => x.id === idAp);
         assert.deepStrictEqual([linhaR.pgdas, linhaR.dctfweb.status], ['das_disponivel', 'entregue']);
         // Lembretes: dias 10 e 15 e no vencimento (DAS 21/12, DARF 18/12); dia 11 não
-        const qtd = async (dia) => { const a = whatsEnviados.filter((w) => w.template.name === 'lembrete_vencimento').length; await app.rotinas({ hoje: dia }); return whatsEnviados.filter((w) => w.template.name === 'lembrete_vencimento').length - a; };
+        // só as guias de novembro (um DAS atrasado de outro teste vence conforme a data de hoje)
+        const lembDas = () => whatsEnviados.filter((w) => w.template.name === 'lembrete_vencimento' && JSON.stringify(w).includes('nov/2026')).length;
+        const qtd = async (dia) => { const a = lembDas(); await app.rotinas({ hoje: dia }); return lembDas() - a; };
         assert.deepStrictEqual([await qtd('2026-12-10'), await qtd('2026-12-11'), await qtd('2026-12-15'), await qtd('2026-12-18'), await qtd('2026-12-21')], [2, 0, 2, 1, 1]);
         // Dezembro: a Receita calcula diferente -> fica para conferir, nada transmitido; DCTFWeb espera o eSocial
         base0.notas[nf(21, '2026-12-03', 4000).chave] = nfN(21, '2026-12-03', 4000, { issRetido: false, municipioIss: '3552205', municipioPrestador: '3552205' });
