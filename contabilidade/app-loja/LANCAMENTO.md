@@ -1,4 +1,4 @@
-# Lançamento do app Kontaby nas lojas
+# Lançamento do app Kontavy nas lojas
 
 O app é a própria **Área do Cliente** do site, empacotada como aplicativo. No Android ela abre
 em tela cheia, sem barra de endereço (Trusted Web Activity). Toda melhoria publicada no site
@@ -22,7 +22,7 @@ aparece no app na hora, sem mandar atualização para a loja.
 
 1. **Domínio próprio.** O app fica preso ao endereço do site. Registre `kontaby.com.br` (cerca de R$ 40/ano no registro.br),
    aponte para o Railway e troque `host` no `twa-manifest.json` **antes** de gerar o app. Trocar depois exige publicar o app de novo.
-2. **Marca.** Pesquise "Kontaby" no INPI (classes 35 e 42) antes de divulgar.
+2. **Marca.** Pesquise "Kontavy" no INPI (classes 35 e 42) antes de divulgar.
 3. **Revisão jurídica.** A política de privacidade é um bom ponto de partida, mas vale um advogado conferir.
 
 ## Android – Google Play
@@ -45,11 +45,11 @@ exige um teste fechado com 12 pessoas por 14 dias antes de publicar; conta de or
 3. Confira em `https://SEU-DOMINIO/.well-known/assetlinks.json`.
 
 ### Ficha da loja (Play Console)
-- **Nome:** Kontaby: Contabilidade digital
+- **Nome:** Kontavy: Contabilidade digital
 - **Descrição curta (80):** Notas, cupom fiscal, orçamentos e impostos da sua empresa com o seu contador.
 - **Descrição completa:**
 
-  > Com o Kontaby a sua empresa fica em dia sem dor de cabeça. Tudo o que você precisa da contabilidade, no celular:
+  > Com o Kontavy a sua empresa fica em dia sem dor de cabeça. Tudo o que você precisa da contabilidade, no celular:
   >
   > • Nota fiscal em segundos: diga para quem, quanto e o quê. O resto o app preenche.
   > • Cupom fiscal no balcão, com o produto e o valor.
@@ -58,7 +58,7 @@ exige um teste fechado com 12 pessoas por 14 dias antes de publicar; conta de or
   > • Guias de impostos e lembretes de vencimento por WhatsApp ou e-mail.
   > • Simulador de impostos e análise de impostos pagos a mais.
   >
-  > O Kontaby é o aplicativo da V&J Assessoria Contábil, de Sorocaba/SP. Para usar, crie a sua conta com o CNPJ da empresa.
+  > O Kontavy é o aplicativo da V&J Assessoria Contábil, de Sorocaba/SP. Para usar, crie a sua conta com o CNPJ da empresa.
 
 - **Categoria:** Negócios · **E-mail de contato:** o do escritório · **Política de privacidade:** `https://SEU-DOMINIO/privacidade`
 - **Imagens:** ícone `imagens/icone-play-512.png`, recurso gráfico `imagens/banner-play-1024x500.png`,

@@ -303,7 +303,7 @@ module.exports = function contratacao({ tabelaPrecos, adminOk, buscaCnpj, site =
     p.codigo = { hash: hashCodigo(p, codigo), expira: agora + CODIGO_MS, tentativas: 0, canal, destino: mascaraContato(canal, destino), contrato: p.contrato.hash };
     grava(p);
     const envio = await (canal === 'email'
-      ? canais.enviaEmail({ para: destino, assunto: `${codigo} é o seu código para assinar o contrato`, html: `<p>Olá, ${escHtml(p.contato.nome.split(' ')[0])}!</p><p>Use este código para assinar o contrato ${escHtml(p.protocolo)} com a Kontaby:</p><p style="font-size:32px;font-weight:800;letter-spacing:6px;color:#0d3b44">${codigo}</p><p>Ele vale por 10 minutos. Se você não pediu, ignore este e-mail. Não passe o código para ninguém.</p>` })
+      ? canais.enviaEmail({ para: destino, assunto: `${codigo} é o seu código para assinar o contrato`, html: `<p>Olá, ${escHtml(p.contato.nome.split(' ')[0])}!</p><p>Use este código para assinar o contrato ${escHtml(p.protocolo)} com a Kontavy:</p><p style="font-size:32px;font-weight:800;letter-spacing:6px;color:#0d3b44">${codigo}</p><p>Ele vale por 10 minutos. Se você não pediu, ignore este e-mail. Não passe o código para ninguém.</p>` })
       : canais.enviaCodigoWhatsapp({ numero: destino, codigo })).catch((err) => ({ ok: false, erro: err.message }));
     if (!envio.ok) { console.error('[contratacao] código não enviado', p.protocolo, canal, envio.erro); return res.status(502).json({ erro: 'Não conseguimos enviar o código agora. Tente de novo em instantes.' }); }
     res.json({ ok: true, canal, destino: p.codigo.destino, minutos: CODIGO_MS / 60000 });
@@ -340,11 +340,11 @@ module.exports = function contratacao({ tabelaPrecos, adminOk, buscaCnpj, site =
   async function entregaCopia(id) {
     const p = le(id);
     const conteudo = await pdfAssinado(p);
-    const anexos = [{ nome: `Contrato Kontaby ${p.protocolo}.pdf`, conteudo }];
+    const anexos = [{ nome: `Contrato Kontavy ${p.protocolo}.pdf`, conteudo }];
     const nome = p.contato.nome.split(' ')[0];
     const feitos = [];
     if (canais.emailAtivo()) {
-      const c = await canais.enviaEmail({ para: p.contato.email, assunto: `Seu contrato com a Kontaby está assinado (${p.protocolo})`, html: `<p>Olá, ${escHtml(nome)}!</p><p>Seu contrato está assinado. A cópia em PDF segue anexa: guarde este e-mail.</p><p>Falta só completar o cadastro da empresa, com os dados dos sócios e os documentos: <a href="${site}/contratar">continuar o cadastro</a>. Use o mesmo aparelho em que você assinou, ou responda pelo WhatsApp da Kontaby.</p>`, anexos }).catch((err) => ({ ok: false, erro: err.message }));
+      const c = await canais.enviaEmail({ para: p.contato.email, assunto: `Seu contrato com a Kontavy está assinado (${p.protocolo})`, html: `<p>Olá, ${escHtml(nome)}!</p><p>Seu contrato está assinado. A cópia em PDF segue anexa: guarde este e-mail.</p><p>Falta só completar o cadastro da empresa, com os dados dos sócios e os documentos: <a href="${site}/contratar">continuar o cadastro</a>. Use o mesmo aparelho em que você assinou, ou responda pelo WhatsApp da Kontavy.</p>`, anexos }).catch((err) => ({ ok: false, erro: err.message }));
       const e = await canais.enviaEmail({ para: tabelaPrecos().escritorio.email, assunto: `Contrato assinado: ${p.contato.nome} (${p.protocolo})`, html: `<p><b>${escHtml(p.contato.nome)}</b> assinou o contrato do plano ${escHtml(p.aceite.plano)}.</p><p>Confira os dados no painel: <a href="${site}/escritorio#/contratacoes/${p.id}">abrir a contratação</a>.</p>`, anexos }).catch((err) => ({ ok: false, erro: err.message }));
       feitos.push(c.ok ? 'Cópia do contrato enviada ao cliente por e-mail' : 'A cópia do contrato NÃO foi enviada ao cliente por e-mail', ...(e.ok ? [] : ['A cópia do contrato NÃO foi enviada ao e-mail do escritório']));
       if (!c.ok || !e.ok) console.error('[contratacao] e-mail do contrato', p.protocolo, c.erro || e.erro);

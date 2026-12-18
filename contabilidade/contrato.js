@@ -119,7 +119,7 @@ const impressao = (doc) => crypto.createHash('sha256').update(JSON.stringify(doc
 const latino = (s) => String(s).normalize('NFC').replace(/[‘’]/g, "'").replace(/[^ -~ -ÿ–—•“”€]/g, '?');
 function pdf(doc, assinatura, { modelo = false } = {}) {
   return new Promise((ok, falha) => {
-    const d = new PDFDocument({ size: 'A4', margins: { top: 56, bottom: 64, left: 56, right: 56 }, bufferPages: true, info: { Title: latino(doc.titulo), Author: 'Kontaby' } });
+    const d = new PDFDocument({ size: 'A4', margins: { top: 56, bottom: 64, left: 56, right: 56 }, bufferPages: true, info: { Title: latino(doc.titulo), Author: 'Kontavy' } });
     const partes = []; d.on('data', (b) => partes.push(b)); d.on('end', () => ok(Buffer.concat(partes))); d.on('error', falha);
     const L = d.page.width - 112, base = () => d.page.height - 64;
     const par = (t, { fonte = 'Helvetica', tam = 10, cor = '#17252b', recuo = 0, depois = 5 } = {}) => { d.font(fonte).fontSize(tam).fillColor(cor).text(latino(t), 56 + recuo, d.y, { width: L - recuo, lineGap: 2 }); d.y += depois; };
@@ -134,7 +134,7 @@ function pdf(doc, assinatura, { modelo = false } = {}) {
       d.moveTo(56, y + h).lineTo(56 + L, y + h).lineWidth(0.6).strokeColor('#dfe8e6').stroke();
       d.y = y + h;
     });
-    par('kontaby', { fonte: 'Helvetica-Bold', tam: 17, cor: '#0d3b44', depois: 8 });
+    par('kontavy', { fonte: 'Helvetica-Bold', tam: 17, cor: '#0d3b44', depois: 8 });
     par(doc.titulo, { fonte: 'Helvetica-Bold', tam: 14, depois: 8 });
     if (modelo) par('MODELO PARA CONFERÊNCIA, com dados de exemplo. Não tem valor de contrato.', { fonte: 'Helvetica-Bold', cor: '#c0392b' });
     titulo('Quadro-resumo'); tabela(doc.quadro);

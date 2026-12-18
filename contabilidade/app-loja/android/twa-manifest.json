@@ -1,8 +1,8 @@
 {
   "packageId": "br.com.kontaby.app",
   "host": "site-production-3edd.up.railway.app",
-  "name": "Kontaby · Contabilidade digital",
-  "launcherName": "Kontaby",
+  "name": "Kontavy · Contabilidade digital",
+  "launcherName": "Kontavy",
   "display": "standalone",
   "orientation": "portrait",
   "themeColor": "#0d3b44",

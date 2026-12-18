@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const { brl, simula, setorPorCnae, SETORES, REGRAS } = Tributos;
 const pct = (v) => `${(v * 100).toFixed(1).replace('.', ',')}%`;
 const icone = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><path class="fundo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#2fd39a" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="kv-corpo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a0b0"/><stop offset=".5" stop-color="#0f5562"/><stop offset="1" stop-color="#072830"/></linearGradient><linearGradient id="kv-lado" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a3a43"/><stop offset="1" stop-color="#03161a"/></linearGradient><linearGradient id="kv-verde" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8dffd2"/><stop offset="1" stop-color="#18b47e"/></linearGradient><linearGradient id="kv-luz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="kv-recorte"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/></clipPath></defs><g class="kv-flutua"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-lado)" transform="translate(1.6 2.2)"/><path class="kv-corpo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-corpo)"/><g clip-path="url(#kv-recorte)"><ellipse cx="19" cy="9" rx="17" ry="8" fill="url(#kv-luz)"/><g transform="rotate(22)"><rect class="kv-reflexo" x="-30" y="-12" width="7" height="72" fill="#fff" opacity=".22"/></g></g><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#032920" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.9 1.3)"/><path class="kv-check" d="M15.2 22.4l6 6 12.4-12.4" stroke="url(#kv-verde)" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><style>.kv-flutua{transform-box:fill-box;transform-origin:center;animation:kvFlutua 4.5s ease-in-out infinite}.kv-check{stroke-dasharray:27;stroke-dashoffset:0;animation:kvCheck 1.1s cubic-bezier(.6,0,.2,1) both}.kv-reflexo{animation:kvReflexo 6s 1.4s ease-in-out infinite}@keyframes kvFlutua{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.3px) rotate(-2deg)}}@keyframes kvCheck{0%,30%{stroke-dashoffset:27}100%{stroke-dashoffset:0}}@keyframes kvReflexo{0%{transform:translateX(0)}30%,100%{transform:translateX(78px)}}@media (prefers-reduced-motion:reduce){.kv-flutua,.kv-reflexo{animation:none}.kv-check{animation:none;stroke-dashoffset:0}}</style></svg>';
 
 let config = { escritorio: {} };
 let estado = { setor: null, empresa: null, resultado: null };
@@ -15,7 +15,7 @@ const linkZap = (texto) => `https://wa.me/${config.escritorio.whatsapp || ''}${t
 fetch('/api/config').then((r) => r.json()).then((c) => {
   config = c;
   const e = c.escritorio || {};
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>vy</i></b><small>Contabilidade digital</small></span>`; });
   $$('[data-e]').forEach((el) => { el.textContent = { nome: e.nome, razao: e.razaoSocial, cnpj: e.cnpj }[el.dataset.e] || ''; });
   $$('[data-link="whatsapp"]').forEach((a) => { a.href = linkZap('Olá! Vim pelo simulador de impostos do site.'); });
 }).catch(() => {});
@@ -171,7 +171,7 @@ function mostraResultado(r) {
       <h2>O que fazer agora</h2>
       <ol class="proximos">${proximos.map((p) => `<li>${p}</li>`).join('')}</ol>
       <div class="cta-final">
-        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da Kontaby confere os números reais e faz o planejamento completo.</span></div>
+        <div><b>Quer ter certeza antes de decidir?</b><br><span style="color:var(--suave)">Um contador da Kontavy confere os números reais e faz o planejamento completo.</span></div>
         <button class="btn" id="queroPlano">Quero o planejamento ${icone('seta')}</button>
       </div>
       <details class="premissas" style="margin-top:18px"><summary>Como calculamos (premissas)</summary>

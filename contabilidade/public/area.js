@@ -6,7 +6,7 @@ const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency',
 const data = (d) => (d ? new Date(d).toLocaleDateString('pt-BR') : '—');
 const icone = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
 const docFmt = (d) => { const c = String(d || ''); return c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : c.length === 11 ? c.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : c; };
-const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><path class="fundo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#2fd39a" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO_SVG = '<svg class="monograma" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="kv-corpo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a0b0"/><stop offset=".5" stop-color="#0f5562"/><stop offset="1" stop-color="#072830"/></linearGradient><linearGradient id="kv-lado" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a3a43"/><stop offset="1" stop-color="#03161a"/></linearGradient><linearGradient id="kv-verde" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8dffd2"/><stop offset="1" stop-color="#18b47e"/></linearGradient><linearGradient id="kv-luz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="kv-recorte"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/></clipPath></defs><g class="kv-flutua"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-lado)" transform="translate(1.6 2.2)"/><path class="kv-corpo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-corpo)"/><g clip-path="url(#kv-recorte)"><ellipse cx="19" cy="9" rx="17" ry="8" fill="url(#kv-luz)"/><g transform="rotate(22)"><rect class="kv-reflexo" x="-30" y="-12" width="7" height="72" fill="#fff" opacity=".22"/></g></g><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#032920" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.9 1.3)"/><path class="kv-check" d="M15.2 22.4l6 6 12.4-12.4" stroke="url(#kv-verde)" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><style>.kv-flutua{transform-box:fill-box;transform-origin:center;animation:kvFlutua 4.5s ease-in-out infinite}.kv-check{stroke-dasharray:27;stroke-dashoffset:0;animation:kvCheck 1.1s cubic-bezier(.6,0,.2,1) both}.kv-reflexo{animation:kvReflexo 6s 1.4s ease-in-out infinite}@keyframes kvFlutua{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.3px) rotate(-2deg)}}@keyframes kvCheck{0%,30%{stroke-dashoffset:27}100%{stroke-dashoffset:0}}@keyframes kvReflexo{0%{transform:translateX(0)}30%,100%{transform:translateX(78px)}}@media (prefers-reduced-motion:reduce){.kv-flutua,.kv-reflexo{animation:none}.kv-check{animation:none;stroke-dashoffset:0}}</style></svg>';
 
 let escritorio = {};
 let eu = null; // { usuario, plano, focusAtivo, ia }
@@ -23,7 +23,7 @@ function tela(id) { ['telaEntrada', 'telaPlanos', 'telaApp'].forEach((t) => { $(
 
 fetch('/api/config').then((r) => r.json()).then((c) => {
   escritorio = c.escritorio || {};
-  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>by</i></b><small>Contabilidade digital</small></span>`; });
+  $$('[data-logo]').forEach((el) => { el.innerHTML = `${LOGO_SVG}<span class="wm"><b>konta<i>vy</i></b><small>Contabilidade digital</small></span>`; });
 }).catch(() => {});
 
 // ---------- Entrada ----------
@@ -436,7 +436,7 @@ async function abaNotas(mensagem) {
       if (motivo === null) return;
       try {
         const r = await api(`/notas/${x.id}/cancelar`, { method: 'POST', body: { justificativa: motivo } });
-        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe Kontaby.`, tipo: 'ok' });
+        abaNotas({ texto: r.nota.status === 'cancelada' ? `${icone('check')} <b>Nota cancelada.</b>` : `${icone('check')} <b>Pedido de cancelamento enviado</b> para a equipe Kontavy.`, tipo: 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); }
     }));
     if (mensagem) msgNota(mensagem.texto, mensagem.tipo);
@@ -551,10 +551,10 @@ async function geraRascunho(ev) {
         const r = await api(`/notas/${nota.id}/emitir`, { method: 'POST' });
         const st = r.nota.status;
         const texto = {
-          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe Kontaby emite a nota e o PDF aparece aqui em "Minhas notas".`,
+          fila: `${icone('check')} <b>Pedido enviado!</b> A equipe Kontavy emite a nota e o PDF aparece aqui em "Minhas notas".`,
           processando: `${icone('check')} <b>Nota enviada para a prefeitura.</b> Em instantes ela aparece como emitida, com o PDF.`,
           emitida: `${icone('check')} <b>Nota emitida!</b> O PDF está em "Minhas notas".`,
-          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a Kontaby no WhatsApp.`,
+          erro: `A Receita recusou a nota: ${esc(r.nota.erro || '')}. Nada foi emitido; confira os dados e peça de novo, ou fale com a Kontavy no WhatsApp.`,
         }[st] || 'Pedido enviado.';
         abaNotas({ texto, tipo: st === 'erro' ? 'erro' : 'ok' });
       } catch (err) { msgNota(esc(err.message), 'erro'); $('#confirmaNota').disabled = false; }
@@ -867,7 +867,7 @@ async function cardCertificado() {
     <form id="formCert" class="grade-form">
       <label class="campo"><span>Arquivo do certificado</span><input type="file" id="certArq" accept=".pfx,.p12" required></label>
       <label class="campo"><span>Senha do certificado</span><input type="password" id="certSenha" required autocomplete="off"></label>
-      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.razaoSocial || escritorio.nome || 'Kontaby')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
+      <label class="campo cheio"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="certOk" required style="width:auto;margin-top:4px"><span>Autorizo a ${esc(escritorio.razaoSocial || escritorio.nome || 'Kontavy')} a usar este certificado <b>somente para consultar e emitir as notas fiscais</b> da ${eu.usuario.dono ? 'empresa dona do certificado (a minha ou a de um cliente que me autorizou)' : 'minha empresa'}. Ele fica guardado criptografado e posso desconectar e apagar quando quiser.</span></span></label>
       <div class="cheio"><button class="btn azul">Conectar certificado</button> <span id="certMsg"></span></div>
     </form>
     <p class="sub" style="font-size:.85rem">Vem automático: notas de compra dos últimos 90 dias e todas as novas, e notas de serviço do padrão nacional. Notas de venda antigas e de loja (NFC-e) continuam pelo envio do arquivo .zip.</p>`;

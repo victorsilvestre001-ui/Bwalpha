@@ -78,7 +78,7 @@ const ICONES = `<svg width="0" height="0" style="position:absolute" aria-hidden=
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-zap" viewBox="0 0 24 24"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/></symbol>
 </svg>`;
-const LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="#05261c"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#2fd39a" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg class="kv-logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="kv-corpo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22a0b0"/><stop offset=".5" stop-color="#0f5562"/><stop offset="1" stop-color="#072830"/></linearGradient><linearGradient id="kv-lado" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a3a43"/><stop offset="1" stop-color="#03161a"/></linearGradient><linearGradient id="kv-verde" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8dffd2"/><stop offset="1" stop-color="#18b47e"/></linearGradient><linearGradient id="kv-luz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="kv-recorte"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z"/></clipPath></defs><g class="kv-flutua"><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-lado)" transform="translate(1.6 2.2)"/><path class="kv-corpo" d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="url(#kv-corpo)"/><g clip-path="url(#kv-recorte)"><ellipse cx="19" cy="9" rx="17" ry="8" fill="url(#kv-luz)"/><g transform="rotate(22)"><rect class="kv-reflexo" x="-30" y="-12" width="7" height="72" fill="#fff" opacity=".22"/></g></g><path d="M24 4c11.6 0 20 7.6 20 18s-8.4 18-20 18c-2.8 0-5.2-.4-7.6-1.2L6.4 43.2l2.8-8.8C5.6 31.2 4 26.8 4 22 4 11.6 12.4 4 24 4z" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width=".8"/><path d="M15.2 22.4l6 6 12.4-12.4" stroke="#032920" stroke-opacity=".55" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.9 1.3)"/><path class="kv-check" d="M15.2 22.4l6 6 12.4-12.4" stroke="url(#kv-verde)" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g><style>.kv-flutua{transform-box:fill-box;transform-origin:center;animation:kvFlutua 4.5s ease-in-out infinite}.kv-check{stroke-dasharray:27;stroke-dashoffset:0;animation:kvCheck 1.1s cubic-bezier(.6,0,.2,1) both}.kv-reflexo{animation:kvReflexo 6s 1.4s ease-in-out infinite}@keyframes kvFlutua{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.3px) rotate(-2deg)}}@keyframes kvCheck{0%,30%{stroke-dashoffset:27}100%{stroke-dashoffset:0}}@keyframes kvReflexo{0%{transform:translateX(0)}30%,100%{transform:translateX(78px)}}@media (prefers-reduced-motion:reduce){.kv-flutua,.kv-reflexo{animation:none}.kv-check{animation:none;stroke-dashoffset:0}}</style></svg>';
 const ic = (n) => `<svg class="i"><use href="#i-${n}"/></svg>`;
 
 function render(slug, tabela, site = '') {
@@ -105,7 +105,7 @@ function render(slug, tabela, site = '') {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(p.titulo)} · ${esc(escritorio.nome || 'Kontaby')}</title>
+<title>${esc(p.titulo)} · ${esc(escritorio.nome || 'Kontavy')}</title>
 <meta name="description" content="${esc(p.descricao)}">
 <link rel="canonical" href="${esc(url)}">
 <meta property="og:title" content="${esc(p.titulo)}">
@@ -123,7 +123,7 @@ function render(slug, tabela, site = '') {
 <body>
 ${ICONES}
 <header class="lp-topo"><div class="lp-wrap">
-  <nav class="lp-nav"><a class="lp-marca" href="/">${LOGO}<b>konta<i>by</i></b></a><a class="lp-zap" href="${zap(`Olá! Vi a página de ${p.chip.toLowerCase()} e quero tirar uma dúvida.`)}" target="_blank" rel="noopener">${ic('zap')} Falar no WhatsApp</a></nav>
+  <nav class="lp-nav"><a class="lp-marca" href="/">${LOGO}<b>konta<i>vy</i></b></a><a class="lp-zap" href="${zap(`Olá! Vi a página de ${p.chip.toLowerCase()} e quero tirar uma dúvida.`)}" target="_blank" rel="noopener">${ic('zap')} Falar no WhatsApp</a></nav>
   <div class="lp-hero"><div>
     <span class="lp-chip">${ic(p.icone)} ${esc(p.chip)}</span>
     <h1>${p.h1}</h1>
